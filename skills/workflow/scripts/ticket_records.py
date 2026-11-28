@@ -17,7 +17,18 @@ HEADING = re.compile(r'^(#{2,6})\s+(' + ID + r')\s+[—–-]\s+(.+)$')
 REVISION = re.compile(r'\b(?:revision|card items|card follow-up)\s+([A-Za-z]\d[\w.-]*)\b', re.I)
 FIELD = re.compile(r'^\s*(?:[-*]\s+)?(?:\*\*)?(Status|Verification|Owner acceptance|Blockers?|Evidence|Decision)(?:\*\*)?:\s*(.*?)\s*$', re.I)
 EVIDENCE = re.compile(r'\bV(?:\d|[-_])[\w.-]*\b|\b(?:proof|evidence|verified)\s*:\s*\S|\bFINDINGS\b', re.I)
-INCOMPLETE = re.compile(r'\b(?:not (?:yet )?(?:run|verified|accepted)|unverified|untested|pending|blocked|unavailable|limited|failed|unknown|tbd|needs (?:a )?human)\b', re.I)
+WORDS = re.compile(r'\b(?:not (?:yet )?(?:run|verified|accepted)|unverified|untested|pending|blocked|unavailable|limited|failed|unknown|tbd|needs (?:a )?human)\b', re.I)
+# Only a standalone zero count is not an incomplete result: "0 failed" at the start of a value or after ", " "; " ": "
+# or "(", followed by the end of the value, or by one of , ; ) . and then the end or whitespace. Still incomplete:
+# "failed: <what>", "2 failed", "2.0 failed", "case 0 failed: login", "0 failed with exit code 1".
+ZERO = re.compile(r'(?:^\s*|[,;:]\s+|\(\s*)0 failed(?=$|[,;).](?:\s|$))', re.I)
+
+
+def incomplete_word(value: str):
+    """The first incomplete word of one value (a match), a standalone zero count excepted; None when there is none."""
+    zeros = {found.end() for found in ZERO.finditer(value)}
+    return next((found for found in WORDS.finditer(value)
+                 if not (found[0].casefold() == 'failed' and found.end() in zeros)), None)
 CLOSED = re.compile(r'\b(?:cancelled|canceled|superseded|removed|not applicable|waived|(?:dropped|skipped) by (?:the )?owner)\b', re.I)
 NONE = {'', '-', 'none', 'no', 'not applicable', 'n/a', 'not blocked'}
 # Ticket sections (TASK-FOLDER.md). "How to verify" holds planned checks; results go on Verification/Owner acceptance.
@@ -76,7 +87,7 @@ class Ticket(NamedTuple):
     @property
     def has_evidence(self) -> bool:
         return (bool(EVIDENCE.search(self.text))
-                or any(value.casefold() not in NONE and not INCOMPLETE.search(value)
+                or any(value.casefold() not in NONE and not incomplete_word(value)
                        for _, value in self.fields.get('evidence', [])))
 
     @property
@@ -156,9 +167,9 @@ def parse(lines: list[str]) -> list[Ticket]:
             if match:
                 key = match[1].casefold().replace('blockers', 'blocker')
                 fields.setdefault(key, []).append((n, match[2]))
-        explicit = ' '.join(value for key in ('status', 'verification', 'owner acceptance', 'evidence')
-                            for _, value in fields.get(key, []))
-        incomplete = bool(INCOMPLETE.search(explicit + (' ' + text if mark is not None else '')))
+        explicit = [value for key in ('status', 'verification', 'owner acceptance', 'evidence')
+                    for _, value in fields.get(key, [])]  # each field on its own: a zero count starts its value
+        incomplete = any(incomplete_word(value) for value in explicit + ([text] if mark is not None else []))
         if any(len(fields.get(key, [])) > 1 for key in ('status', 'verification', 'owner acceptance')):
             incomplete = True
         if mark is None and any(n in visible and re.match(r'^\s*[-*]\s+\[ \]', lines[n]) for n in range(start+1, end)):

@@ -1,8 +1,12 @@
 """Small, line-ending-safe edits to workflow task records (PLAN, TODO, FINDINGS, DECISIONS).
 
 usage:
-  python -X utf8 -I record.py new      <file> <text-file | ->       create a record that does not exist yet
-  python -X utf8 -I record.py append   <file> <text-file | ->       append text (a blank line separates it)
+  python -X utf8 -I record.py new      <file> <text-file | ->       create a record that does not exist yet (numbers
+                                                                   `V?` and `S?` bullets as append does)
+  python -X utf8 -I record.py append   <file> <text-file | ->       append text (a blank line separates it); a bullet
+                                                                   starting `V?` or `S?` (`- V?: ...`) gets the
+                                                                   record's next free V or S number (text with a
+                                                                   code fence keeps them as written)
   python -X utf8 -I record.py replace-section <file> "<## Heading>" <text-file | ->
                                                                    replace everything under that heading, up to
                                                                    the next heading of the same or higher level
@@ -15,7 +19,7 @@ usage:
 Keeps each line's ending as found (CRLF, LF or a mix; added lines take the file's main ending; `new` follows its
 input or sibling records), a UTF-8 byte order mark, and the encoding (UTF-8; other encodings are refused). A tick
 also sets the ticket's row in a TODO overview table to Verified, and refuses while that row disagrees with the
-ticket. Refuses to tick without evidence, to tick an ambiguous, missing, blocked, incomplete or cancelled ([-]) ticket (the ID must match exactly: T1 is not T1.2), or to
+ticket. Refuses to tick without evidence, to tick an ambiguous, missing, blocked, incomplete or cancelled ([-]) ticket (the ID must match exactly: T1 is not T1.2; an incomplete word is quoted with its line, and a standalone zero count such as "15 passed, 0 failed" is not one; "case 0 failed: login" is), or to
 replace a line that does not exist. A batch changes nothing unless every "find" text occurs exactly once in the
 original text (compare with LF line breaks) and no two finds overlap. Prints what changed.
 
@@ -260,7 +264,7 @@ def create(path: pathlib.Path, text: str) -> int:
     siblings = [p for p in path.parent.glob('*.md') if p.is_file()]
     crlf = '\r\n' in text or any(b'\r\n' in p.read_bytes() for p in siblings)
     eol = '\r\n' if crlf else '\n'
-    lines = text.replace('\r\n', '\n').rstrip('\n').split('\n')
+    lines = number_placeholders([], text.replace('\r\n', '\n').rstrip('\n').split('\n'))[0]
     write_safely(path, (eol.join(lines) + eol).encode('utf-8'))
     print(f'created {path.name} ({"CRLF" if crlf else "LF"})')
     return 0
@@ -327,11 +331,13 @@ def edit(command: str, path: pathlib.Path, record: Record, argv: list[str]) -> i
         return 0
     if command == 'append':
         text = read_text(argv[3])
+        added, numbered = number_placeholders(lines, text.replace('\r\n', '\n').rstrip('\n').split('\n'))
         while lines and lines[-1] == '':
             lines.pop()
-        lines += [''] + text.replace('\r\n', '\n').rstrip('\n').split('\n') + ['']
+        lines += [''] + added + ['']
         save(path, record, lines)
-        print(f'appended {len(text.splitlines())} lines to {path.name}')
+        print(f'appended {len(text.splitlines())} lines to {path.name}'
+              + (f'; numbered {", ".join(numbered)}' if numbered else ''))
         return 0
     if command == 'set-line':
         if len(argv) != 5:
@@ -351,8 +357,10 @@ def edit(command: str, path: pathlib.Path, record: Record, argv: list[str]) -> i
         return 1
     ticket, evidence = argv[3], argv[4].strip()
     evidence = re.sub(r'^(?:verified:\s*)+', '', evidence, flags=re.I)  # the tool adds the prefix itself (round 15)
-    if evidence.casefold() in tickets.NONE or tickets.INCOMPLETE.search(evidence):
-        print('BLOCKED: the supplied evidence is empty, a placeholder or explicitly incomplete; nothing changed')
+    word = tickets.incomplete_word(evidence)
+    if evidence.casefold() in tickets.NONE or word:
+        print('BLOCKED: the supplied evidence is empty, a placeholder or explicitly incomplete'
+              + (f' ("{word[0]}" in "{evidence}")' if word else '') + '; nothing changed')
         return 1
     parsed = tickets.parse(lines)
     matches = tickets.select(parsed, ticket)
@@ -376,8 +384,8 @@ def edit(command: str, path: pathlib.Path, record: Record, argv: list[str]) -> i
         return 1
     if item.incomplete or item.blocked:
         print(f'BLOCKED: {ticket} records incomplete verification or a blocker (or a human check with no Owner '
-              'acceptance result); record the actual results and resolve or explicitly rescope outstanding '
-              'acceptance before marking verified. Nothing changed')
+              f'acceptance result){matched_word(lines, item)}; record the actual results and resolve or explicitly '
+              'rescope outstanding acceptance before marking verified. Nothing changed')
         return 1
     rows, problems = tickets.overview(lines, parsed)
     ours = [p.message for p in problems if item.qualified in p.tickets]
@@ -416,6 +424,45 @@ def edit(command: str, path: pathlib.Path, record: Record, argv: list[str]) -> i
     save(path, record, lines)
     print(f'{path.name}:{item.start + 1} {item.qualified} verified with recorded evidence')
     return 0
+
+
+NUMBERED = re.compile(r'^(\s*[-*]\s+(?:\*\*)?)([VS])(\d+|\?)(?![\w?])')
+
+
+FENCE = re.compile(r'^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:`{3}|~{3})')  # optional list marker, then ``` or ~~~
+
+
+def number_placeholders(lines: list[str], added: list[str]) -> tuple[list[str], list[str]]:
+    """`V?` or `S?` at the start of an added bullet becomes the next free number in the record (append holds the
+    lock, so parallel writers never get the same one), after every explicit V/S ID of the record and the added text.
+    Added text with a code fence keeps every placeholder as written."""
+    if any(FENCE.match(line) for line in added):
+        print('the text has a code fence; V? and S? placeholders were left as written')
+        return added, []
+    last = {'V': 0, 'S': 0}
+    for found in filter(None, map(NUMBERED.match, lines + added)):
+        if found[3] != '?':
+            last[found[2]] = max(last[found[2]], int(found[3]))
+    out, numbered = [], []
+    for line in added:
+        found = NUMBERED.match(line)
+        if found and found[3] == '?':
+            last[found[2]] += 1
+            numbered.append(f'{found[2]}{last[found[2]]}')
+            line = found[1] + numbered[-1] + line[found.end():]
+        out.append(line)
+    return out, numbered
+
+
+def matched_word(lines: list[str], item) -> str:
+    """The first incomplete word on the ticket's result lines (or its checkbox line), quoted with that line."""
+    values = sorted((n, value) for key in ('status', 'verification', 'owner acceptance', 'evidence')
+                    for n, value in item.fields.get(key, []))
+    for n, value in ([(item.start, item.text)] if item.mark is not None else []) + values:
+        found = tickets.incomplete_word(value)  # each value on its own, as parse() reads it
+        if found:
+            return f': "{found[0]}" on line {n + 1}: {lines[n].strip()}'
+    return ''
 
 
 if __name__ == '__main__':

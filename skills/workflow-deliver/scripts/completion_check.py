@@ -5,9 +5,20 @@ docs/plans/2026-11-15-workflow-redesign; it replaces the Stop hook's "Done witho
                                                               already changed (the owner's or earlier work)
   completion_check.py snapshot <root> <task-folder> <path>…  before a review: the reviewed bytes, as S<n>
   completion_check.py check    <root> <task-folder>          before Done: exit 0 when every changed path is covered
+  completion_check.py rebaseline <root> <task-folder> [<commit>] [--drop <path>]…
+                                                              after the task moved (to a worktree branch): the new
+                                                              base commit, an ancestor of HEAD, by default
+                                                              `git merge-base HEAD origin/main`; run it while
+                                                              nobody is editing the task's files
 
-The record is <task-folder>/completion.json, written only by this script: the baseline is never overwritten and a
-snapshot never changes. The review result is one FINDINGS.md line per review:
+The record is <task-folder>/completion.json, written only by this script: `baseline` never overwrites it and a
+snapshot never changes. `rebaseline` replaces only the base commit; the paths left out at the first baseline,
+snapshots and review lines stay as they are. It refuses (exit 1) a commit that is not an ancestor of HEAD, and any
+base under which a path the old base counted as this task's change would no longer count, unless every such path is
+named with `--drop <path>` (one per path, reviewed or not). A path left out at the first baseline whose bytes now
+equal the new base's drops too, and naming it removes it from that list. The refusal lists those paths. The old
+base, the date and every path that dropped out are kept under "rebased".
+The review result is one FINDINGS.md line per review:
 
   - Review S<n>: <reviewer> (independent|self) <passed|failed|pending>: <scope>
 
@@ -34,6 +45,10 @@ REVIEW = re.compile(r"^\s*[-*]\s*Review\s+(S\d+):\s*(.+?)\s+\((independent|self)
 
 class Unknown(Exception):
     """The check can't decide (exit 2)."""
+
+
+class Refused(Exception):
+    """A rebaseline that would hide task work; nothing was changed (exit 1)."""
 
 
 def git(root: Path, *args: str) -> str:
@@ -142,6 +157,51 @@ def baseline(root: Path, task: Path) -> dict:
         return data
 
 
+def ancestor(root: Path, commit: str, of: str) -> bool:
+    done = subprocess.run(["git", "-C", str(root), "merge-base", "--is-ancestor", commit, of], capture_output=True)
+    return done.returncode == 0
+
+
+def renewed_record(root: Path, data: dict, base: str) -> dict:
+    """The record under `base`: a path left out at the first baseline whose bytes now equal the base's leaves `dirty`
+    (an owner's edit elsewhere, clean here), so it stops counting instead of counting under both bases."""
+    same = set(data["dirty"]) - since(root, base)
+    return dict(data, base=base, dirty={rel: h for rel, h in data["dirty"].items() if rel not in same})
+
+
+def dropped_paths(root: Path, data: dict, renewed: dict) -> list[str]:
+    """The paths the record counts as this task's changes that the renewed record would not count."""
+    kept = task_changes(root, renewed)
+    return sorted(rel for rel in task_changes(root, data) if rel not in kept)
+
+
+def rebaseline(root: Path, task: Path, commit: str | None = None, drops: tuple[str, ...] = ()) -> dict:
+    """Move the base to an ancestor of HEAD (default: the fork point with origin/main), keeping the dirty evidence.
+    Every path that would stop counting as a task change must be named in `drops`, reviewed or not."""
+    with locked(task):
+        data = load(task)
+        if commit is None:
+            commit = git(root, "merge-base", "HEAD", "origin/main").strip()
+        base = git(root, "rev-parse", "--verify", "--quiet", commit + "^{commit}").strip()
+        if not ancestor(root, base, "HEAD"):
+            raise Refused(f"{commit} is not an ancestor of HEAD; the base stays {data['base'][:12]}")
+        renewed = renewed_record(root, data, base)
+        dropped = dropped_paths(root, data, renewed)
+        named = {d.replace("\\", "/").removeprefix("./") for d in drops}
+        missing, stray = [rel for rel in dropped if rel not in named], sorted(named - set(dropped))
+        if missing or stray:
+            raise Refused(
+                (f"under {commit} these changes would no longer count as this task's: {', '.join(missing)}; "
+                 "name each with --drop <path>" if missing else "")
+                + ("; " if missing and stray else "")
+                + (f"--drop names a path this does not drop: {', '.join(stray)}" if stray else "")
+                + f"; the base stays {data['base'][:12]}")
+        renewed.setdefault("rebased", []).append({"base": data["base"], "date": time.strftime("%Y-%m-%d"),
+                                                  "dropped": dropped})
+        save(task, renewed)
+        return renewed
+
+
 def snapshot(root: Path, task: Path, paths: list[str]) -> str:
     with locked(task):
         return _snapshot(root, task, paths)
@@ -216,7 +276,7 @@ def check(root: Path, task: Path) -> tuple[list[str], list[str]]:
 
 
 def main(argv: list[str]) -> int:
-    if len(argv) < 3 or argv[0] not in ("baseline", "snapshot", "check"):
+    if len(argv) < 3 or argv[0] not in ("baseline", "snapshot", "check", "rebaseline"):
         print(__doc__)
         return 2
     root, task = Path(argv[1]), Path(argv[2])
@@ -225,6 +285,22 @@ def main(argv: list[str]) -> int:
         if argv[0] == "baseline":
             data = baseline(root, task)
             print(f"baseline {data['base'][:12]}; {len(data['dirty'])} path(s) already changed are left out")
+        elif argv[0] == "rebaseline":
+            rest, commits, drops = argv[3:], [], []
+            while rest:
+                word = rest.pop(0)
+                if word == "--drop":
+                    if not rest:
+                        raise Unknown("--drop needs a path")
+                    drops.append(rest.pop(0))
+                else:
+                    commits.append(word)
+            if len(commits) > 1:
+                raise Unknown("give at most one commit")
+            data = rebaseline(root, task, commits[0] if commits else None, tuple(drops))
+            gone = data["rebased"][-1]["dropped"]
+            print(f"baseline renewed: {data['base'][:12]}; the paths left out at the first baseline stay left "
+                  "out while their bytes are unchanged" + (f"; no longer counted: {', '.join(gone)}" if gone else ""))
         elif argv[0] == "snapshot":
             if len(argv) < 4:
                 raise Unknown("name the files handed to the reviewer")
@@ -240,6 +316,9 @@ def main(argv: list[str]) -> int:
             if problems:
                 return 1
             print("every change of this task was reviewed in its current form")
+    except Refused as exc:
+        print(f"completion_check: refused: {exc}")
+        return 1
     except (Unknown, OSError, ValueError, KeyError, TypeError) as exc:
         print(f"completion_check: can't decide: {exc}")
         return 2

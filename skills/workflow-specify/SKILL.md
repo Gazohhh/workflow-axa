@@ -26,7 +26,7 @@ Write TODO in the `workflow/TASK-FOLDER.md` format via `record.py`. Each ticket 
 - **Scope**: files or areas it may change, and those it must not; **Cleanup**: code it replaces and removes.
 - **Test seam**: the public interface the test uses, what it catches, what it misses and how that gap is covered; **TDD**: yes, or no with the reason.
 - **How to verify**: the exact check and its output folder (`workflow/ARTIFACTS.md`); steps only a person can do marked `Human check: what, when` (or `needs human`), asked for together.
-- **Documents**: related documents it changes, or none (`../rule-maker/DOCS.md`).
+- **Documents**: the related documents it updates for what it builds, or none (`../rule-maker/DOCS.md`). Multi-ticket work ends with a ticket that only checks the documents against the built code.
 - **Rules**: the project rules (each AGENTS.md or CLAUDE.md on the ticket's path) the change must follow, under References. A neighbor's pattern a rule forbids is no precedent: ask in step 5.
 
 Done when the graph has no cycles, every requirement and acceptance item has a ticket and each ticket traces back to one, and parallel tickets share no file.
@@ -45,7 +45,7 @@ First compare every ticket with the agreement line by line (behavior, timing, da
 
 Present it with **the one question**. A lightweight offer's question has two answers, *Approve* and *Change something*, and no report option. Any other offer's has three: *Show review.html first*, *Approve from this summary*, *Change something*; when the change touches saved data, auth, a public interface, a migration, deletion, money, more than one owner or visible UI, recommend the report and say why.
 
-- **With the question tool** (buttons), the default whenever the host offers one (Claude Code does): the question's text is the output of `record.py offer present <task-folder> <id> --question`, unchanged (the CSS line first, as printed), with exactly the answers above. A recommended answer comes first, ends in "(Recommended)" and carries the reason as its description; you may put "**I recommend the report first**, because [reason]." and a blank line before the CSS line.
+- **With the question tool** (buttons), the default whenever the host offers one (Claude Code does): the question's text is the output of `record.py offer present <task-folder> <id> --question`, unchanged (the CSS line first, as printed), with exactly the answers above. Its footer line ends the question's text; a summary of your own goes in an earlier message. A recommended answer comes first, ends in "(Recommended)" and carries the reason as its description; you may put "**I recommend the report first**, because [reason]." and a blank line before the CSS line.
 - **Only without a question tool**: the output of `record.py offer present <task-folder> <id>` is **the end of your reply**, as ordinary text with no code block or quote around it. Text before it ends with a blank line and has no `<`, no `$$` and no fenced block; put examples or HTML in an earlier message. Print the form without `--question` here; the owner types an answer's label or approve.
 
 A host message tool (such as `send_to_user`) is not a presentation: the offer counts only as your reply's own text or as the question's text. A plain question such as "Commit and push?" approves no protected action; the action must be in an offer presented this way. `/approve <N>` counts only as a whole message.
