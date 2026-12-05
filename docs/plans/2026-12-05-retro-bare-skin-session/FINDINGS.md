@@ -91,3 +91,6 @@ Source session: d:\bare-skin, transcript `~/.claude/projects/D--bare-skin/f5bd92
 
 - Review S14: subagent a6baced8 (independent) passed: every 2.15.0 release file (S11 and S12 text unchanged, render_report.py RENDERER_VERSION, VALIDATION.md 1789 ran, 0 failed, 14 skipped, validator PASS).
 - E15: VALIDATION.md for 2.15.0 ran with git 2.38.0 (2.14.0 recorded 2.53.0) and a host that cannot create symlinks: 12 symlink tests skipped that ran for 2.14.0, while the 16 Pillow tests ran this time. The new junction tests ran (mklink /J needs no privilege).
+
+- V16: release 2.15.0 pushed: `git push origin HEAD:main` 936c406..1b22aaa (fast-forward); the branch retro/bare-skin-whatsapp-friction pushed too. ZIP `.artifacts/release/workflow-axa-2.15.0.zip`, 248 files, 809291 bytes, SHA-256 1e2fd592b88e3f5a8c9fc5b22bde145e1c25fbf48e7d005ad3bdc5b0fcfa01aa. Codex copies: the 22 package folders in ~/.agents/skills replaced from the ZIP (no installed file outside the ZIP; none linked); rule-maker package_version reads 2.15.0. `retro` and `design-taste-frontend` there were left alone.
+- E16: the hook refused `git -C D:/workflow-axa pull` from this worktree (offer #2 condition), so D:\workflow-axa stays at 312a56c (2.13.0) until the owner pulls. The Claude plugin update and the hook check on the installed copy wait for that pull.

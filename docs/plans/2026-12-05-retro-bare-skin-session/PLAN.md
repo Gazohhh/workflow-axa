@@ -10,7 +10,7 @@
 - Verification / owner acceptance: not run
 - Blockers: none
 - Changed files: none
-- Next safe action: delivered 2026-12-05 (FINDINGS Delivery). Waiting on the owner: commit, push, sync into D:\workflow-axa, and whether to take E13's wider requests as a new offer.
+- Next safe action: 2.15.0 released (FINDINGS V16). Waiting on the owner: pull the main checkout to 2.15.0 (E16); then the agent runs the Claude plugin update and the installed hook check. E13's wider junction requests are not taken.
 
 ## Working context
 - Owner: the user. Repository workflow-axa, worktree C:\Users\Cem\.t3\worktrees\workflow-axa\retro-bare-skin-whatsap-fa5429a3e42f2ee9, branch retro/bare-skin-whatsapp-friction at 2ee64a6, clean at start.
