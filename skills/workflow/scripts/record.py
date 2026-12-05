@@ -266,8 +266,43 @@ def create(path: pathlib.Path, text: str) -> int:
     eol = '\r\n' if crlf else '\n'
     lines = number_placeholders([], text.replace('\r\n', '\n').rstrip('\n').split('\n'))[0]
     write_safely(path, (eol.join(lines) + eol).encode('utf-8'))
+    for note in review_notes(path, lines):
+        print(note)
     print(f'created {path.name} ({"CRLF" if crlf else "LF"})')
     return 0
+
+
+COMPLETION_CHECK = pathlib.Path(__file__).resolve().parents[2] / 'workflow-deliver' / 'scripts' / 'completion_check.py'
+REVIEW_LINE = re.compile(r'^\s*[-*]\s*(?:\*\*)?Review\s+(S\d+)\b', re.I)
+
+
+def review_notes(path: pathlib.Path, added: list[str]) -> list[str]:
+    """Notes, never refusals, for review lines added to a FINDINGS.md whose task has a review baseline: a review of
+    an S-ID that has no snapshot, or a line `completion_check.py check` can't read, won't count at delivery."""
+    reviews = [(line, found[1].upper()) for line in added for found in [REVIEW_LINE.match(line)] if found]
+    record = path.parent / 'completion.json'
+    if not reviews or path.name.upper() != 'FINDINGS.MD' or not record.is_file() or not COMPLETION_CHECK.is_file():
+        return []
+    try:
+        snapshots = json.loads(record.read_text(encoding='utf-8')).get('snapshots') or {}
+        spec = importlib.util.spec_from_file_location('workflow_axa_completion_check', COMPLETION_CHECK)
+        check = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(check)
+    except (OSError, ValueError, AttributeError, ImportError):
+        return []
+    notes = []
+    for line, sid in reviews:
+        if sid not in snapshots:
+            notes.append(f'note: Review {sid} has no snapshot in {record}, so this review will not count at delivery. '
+                         'If no reviewed file changed since the review started, snapshot those files now with '
+                         f'python -X utf8 -I "{COMPLETION_CHECK}" snapshot <project-root> "{path.parent}" <files> and '
+                         'use the S-ID it prints in the review line; if a file changed, snapshot and review again. '
+                         'Next time, snapshot before the reviewer starts and give it the S-ID (workflow-execute step 6).')
+        if not check.REVIEW.match(line):
+            notes.append(f'note: completion_check.py reads only review lines of the form "- Review S<n>: <reviewer> '
+                         f'(independent|self) passed|failed|pending: <scope>"; the line for {sid} is not in that form, '
+                         'so it will not count as written.')
+    return notes
 
 
 def edit(command: str, path: pathlib.Path, record: Record, argv: list[str]) -> int:
@@ -336,6 +371,8 @@ def edit(command: str, path: pathlib.Path, record: Record, argv: list[str]) -> i
             lines.pop()
         lines += [''] + added + ['']
         save(path, record, lines)
+        for note in review_notes(path, added):
+            print(note)
         print(f'appended {len(text.splitlines())} lines to {path.name}'
               + (f'; numbered {", ".join(numbered)}' if numbered else ''))
         return 0
@@ -456,7 +493,8 @@ def number_placeholders(lines: list[str], added: list[str]) -> tuple[list[str], 
 
 def matched_word(lines: list[str], item) -> str:
     """The first incomplete word on the ticket's result lines (or its checkbox line), quoted with that line."""
-    values = sorted((n, value) for key in ('status', 'verification', 'owner acceptance', 'evidence')
+    values = sorted((n, tickets.result_part(key, value, item.mark)) for key in ('status', 'verification', 'owner acceptance',
+                                                                       'evidence')
                     for n, value in item.fields.get(key, []))
     for n, value in ([(item.start, item.text)] if item.mark is not None else []) + values:
         found = tickets.incomplete_word(value)  # each value on its own, as parse() reads it

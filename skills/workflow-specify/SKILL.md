@@ -58,7 +58,7 @@ The hook reads the answer from the conversation; never write an approval yoursel
 
 ## Revisions
 
-Rewrite only affected tickets and checks and show the difference from the last approved revision; other approved tickets keep running, and reordering inside an approved offer needs no revision. Any change to the offer's allowed paths, operations or checks needs a revised offer (`record.py offer revise`) and a new answer.
+Rewrite only affected tickets and checks and show the difference from the last approved revision; other approved tickets keep running, and reordering inside an approved offer needs no revision. Any change to the offer's allowed paths, operations or checks needs a revised offer and a new answer: `record.py offer extend <task-folder> <id> <additions.json>` when it only adds (`{"behaviour": "<what the addition does>", "paths": [...]}`, or any other list), else `record.py offer revise`, which keeps the earlier delegable paths and operations unless you give those keys. The new offer's presentation opens with what changed since the earlier one; present it and ask the one question again.
 
 ## Next
 

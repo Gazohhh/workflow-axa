@@ -41,6 +41,7 @@ TICKET_REF = re.compile(r'(?<![\w/])(?:[A-Za-z]+\d[\w.]*/)?T\d[\w.]*(?![\w/])')
 # (rc3 trial L1: a tidy wrote "Status: box checked" and a verified ticket read as open).
 STATES = re.compile(r'^(?:not started|ready|in progress|implemented|review|verified|blocked|paused|cancell?ed|'
                     r'superseded|removed|not applicable|done|complete|waived|(?:dropped|skipped) by (?:the )?owner)\b', re.I)
+PENDING_STATE = re.compile(r'^\s*implemented\s*(?:—|–|-{1,2}|:|,)?\s*verification pending\b', re.I)
 
 
 class Ticket(NamedTuple):
@@ -116,6 +117,12 @@ class Ticket(NamedTuple):
         return text[:140]
 
 
+def result_part(key: str, value: str, mark: str | None = None) -> str:
+    """The part of a field read for incomplete words: a labelled ticket's Status without its leading listed state
+    name. A checkbox ticket's Status is read whole, since its tick, not the Status, claims the result."""
+    return PENDING_STATE.sub('', value, count=1) if key == 'status' and mark is None else value
+
+
 def parse(lines: list[str]) -> list[Ticket]:
     """Headings name tickets; revision sections qualify old repeated IDs. Fences are ignored."""
     starts, headings = [], []
@@ -167,7 +174,7 @@ def parse(lines: list[str]) -> list[Ticket]:
             if match:
                 key = match[1].casefold().replace('blockers', 'blocker')
                 fields.setdefault(key, []).append((n, match[2]))
-        explicit = [value for key in ('status', 'verification', 'owner acceptance', 'evidence')
+        explicit = [result_part(key, value, mark) for key in ('status', 'verification', 'owner acceptance', 'evidence')
                     for _, value in fields.get(key, [])]  # each field on its own: a zero count starts its value
         incomplete = any(incomplete_word(value) for value in explicit + ([text] if mark is not None else []))
         if any(len(fields.get(key, [])) > 1 for key in ('status', 'verification', 'owner acceptance')):

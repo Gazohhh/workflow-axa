@@ -1,0 +1,79 @@
+{
+  "schema": 1,
+  "presentation_format": 4,
+  "id": 1,
+  "task": "2026-12-05-retro-bare-skin-session",
+  "created": "2026-12-05T03:38:24+00:00",
+  "canonical": {
+    "behaviour": "Fix the four friction points from the bare-skin WhatsApp session, as agreed in PLAN.md (agreement 1): a Status of \"Implemented — verification pending\" ticks and lists correctly; record.py warns when a review line has no snapshot; record.py offer extend adds to an offer and new offers show the changes first and \"all allowed files\"; the command hook stops refusing sed scripts and comma-less braces as worktree paths, and its worktree refusals name the other worktrees. Each fix gets a test built from the session's real text; offers already shown keep their exact text and the hook's approval checks stay as they are.",
+    "paths": [
+      "docs/ARCHITECTURE.md",
+      "docs/RULE-CONTRACTS.md",
+      "docs/plans/2026-12-05-retro-bare-skin-session/",
+      "hooks/approval.py",
+      "skills/resume/SKILL.md",
+      "skills/workflow-execute/SKILL.md",
+      "skills/workflow-specify/SKILL.md",
+      "skills/workflow/TASK-FOLDER.md",
+      "skills/workflow/scripts/offers.py",
+      "skills/workflow/scripts/open_items.py",
+      "skills/workflow/scripts/record.py",
+      "skills/workflow/scripts/ticket_records.py",
+      "tests/README.md",
+      "tests/test_approval_hook.py",
+      "tests/test_offers.py",
+      "tests/test_owner_questions.py",
+      "tests/test_retro_bare_skin_fixes.py"
+    ],
+    "operations": [],
+    "delegable_paths": [
+      "docs/ARCHITECTURE.md",
+      "docs/RULE-CONTRACTS.md",
+      "hooks/approval.py",
+      "skills/resume/SKILL.md",
+      "skills/workflow-execute/SKILL.md",
+      "skills/workflow-specify/SKILL.md",
+      "skills/workflow/TASK-FOLDER.md",
+      "skills/workflow/scripts/offers.py",
+      "skills/workflow/scripts/open_items.py",
+      "skills/workflow/scripts/record.py",
+      "skills/workflow/scripts/ticket_records.py",
+      "tests/README.md",
+      "tests/test_approval_hook.py",
+      "tests/test_offers.py",
+      "tests/test_owner_questions.py",
+      "tests/test_retro_bare_skin_fixes.py"
+    ],
+    "delegable_operations": [],
+    "exclusions": [
+      "No change to hooks/hooks.json, the version or the release records (CHANGELOG, VALIDATION, UPGRADE).",
+      "No commit, push, merge or branch change.",
+      "No install, cache replacement or sync into D:\\workflow-axa, and no change to the live hooks there.",
+      "No removal of worktrees in d:\\bare-skin."
+    ],
+    "conditions": [
+      "Each fix is test-first: the new test fails before the change.",
+      "Work only in this worktree; reproduction copies go to the session scratchpad."
+    ],
+    "checks": [
+      "The full suite (python -X utf8 -m unittest discover -s tests -p \"test_*.py\") passes, or each failure is shown to exist on 2ee64a6 too.",
+      "The targeted suites each ticket names in TODO.md.",
+      "python -X utf8 -I tools/validate.py passes.",
+      "python -X utf8 -m unittest tests.test_retro_bare_skin_fixes, red first then green."
+    ],
+    "parent": null,
+    "parent_provenance": null
+  },
+  "hash": "2cd5ce9d5f81c5ba",
+  "display": "",
+  "state": "superseded",
+  "presentation_decision": "chat",
+  "decision": {
+    "session": "3b8b36d1-65e2-43ce-83b8-f21a0baf45a2",
+    "turn": "c46ac56b-3122-4ddf-891d-cbad5d8f8625",
+    "presentation": "b5614cc5-e09c-461a-ae63-f8a941e1da96",
+    "recorded": "2026-12-05T03:45:51+00:00"
+  },
+  "supersedes": null,
+  "superseded_by": 2
+}

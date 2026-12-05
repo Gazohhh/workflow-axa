@@ -90,7 +90,7 @@ class AnAddressDoesNotTurnTheOfferIntoCode(unittest.TestCase):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             offer = self.make(tmp)
-            self.assertEqual(offer["presentation_format"], 4)
+            self.assertEqual(offer["presentation_format"], 5)
             line = next(l for l in offers.presentation(offer).splitlines() if l.startswith("- Run"))
             self.assertEqual(line, "- Run claude plugin update `workflow-axa@gazohhh` and read "
                                    "`https://example.com/notes` before the push.")

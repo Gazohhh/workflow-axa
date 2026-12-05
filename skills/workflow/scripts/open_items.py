@@ -7,7 +7,8 @@ usage: python -X utf8 -I open_items.py <tasks-root> [--json]
 <tasks-root> is the folder holding task folders (usually docs/plans). Read-only.
 
 Per task it reports the checkpoint phase line and, from TODO.md checkboxes or labelled ticket blocks:
-open items, in-progress items, ticked items with no evidence pointer (unbacked), blocked items and
+open items, in-progress items (an "implemented — verification pending" ticket is printed under its own label; in
+--json it stays in `in_progress` and is also listed in `implemented`), ticked items with no evidence pointer (unbacked), blocked items and
 statuses it cannot read (unclear: an unlisted state or conflicting Status lines; neither open nor verified),
 and overview-table rows that disagree with the tickets (the tickets' Status lines are the source; the table
 is a summary that is reported, never used to decide a state).
@@ -30,6 +31,7 @@ PHASE = re.compile(r'^-\s*(Updated\s*/\s*phase|Phase)\s*:\s*(?P<v>.+)$', re.I | 
 LABELS = (('overview', 'OVERVIEW TABLE DISAGREES WITH THE TICKETS (tickets are the source; correct the table)'),
           ('unclear', 'STATUS NOT RECOGNISED, RECONCILE (not counted as open or verified)'), ('blocked', 'BLOCKED'),
           ('unbacked', 'TICKED, NO EVIDENCE OR INCOMPLETE VERIFICATION'), ('in_progress', 'IN PROGRESS'),
+          ('implemented', 'IMPLEMENTED, VERIFICATION PENDING'),
           ('open', 'OPEN'), ('paused', 'PAUSED'), ('closed', 'CLOSED WITHOUT TEST PASS'))
 STARTED = re.compile(r'^-\s*Implementation\s*:\s*(?:in progress|implemented|partial)', re.I | re.M)
 NEXT = re.compile(r'^-\s*(Last result\s*/\s*)?next safe action\s*:\s*(?P<v>.+)$', re.I | re.M)
@@ -39,7 +41,7 @@ def scan(task: pathlib.Path) -> dict | None:
     todo = task / 'TODO.md'
     if not todo.is_file():
         return None
-    row = {'task': task.name, 'open': [], 'in_progress': [], 'unbacked': [], 'blocked': [],
+    row = {'task': task.name, 'open': [], 'in_progress': [], 'implemented': [], 'unbacked': [], 'blocked': [],
            'paused': [], 'closed': [], 'unclear': [], 'overview': [], 'done': 0}
     lines = todo.read_text(encoding='utf-8', errors='replace').splitlines()
     parsed = tickets.parse(lines)
@@ -51,11 +53,19 @@ def scan(task: pathlib.Path) -> dict | None:
             row['unclear'].append(f'{item.display} ({item.unclear})')
         else:
             row[item.category].append(item.display)
+            if item.category == 'in_progress' and item.mark is None and re.match(r'^implemented\b', item.state):
+                row['implemented'].append(item.display)
     plan = task / 'PLAN.md'
     text = plan.read_text(encoding='utf-8', errors='replace') if plan.is_file() else ''
     row['phase'] = (PHASE.search(text)['v'].strip() if PHASE.search(text) else 'unknown')[:160]
     row['next'] = (NEXT.search(text)['v'].strip() if NEXT.search(text) else '')[:160]
     return row
+
+
+def listed(row: dict, key: str) -> list[str]:
+    if key == 'in_progress':
+        return [item for item in row[key] if item not in row['implemented']]
+    return row[key]
 
 
 def record_problems(task: pathlib.Path) -> list[str]:
@@ -99,7 +109,7 @@ def task_view(task: pathlib.Path) -> int:
     if row:
         print(f"\n## Tickets: {row['done']} recorded verified with evidence (not re-run)")
         for key, label in LABELS:
-            for item in row[key]:
+            for item in listed(row, key):
                 print(f'- {label}: {item}')
     problems = record_problems(task)
     print('\n## Record problems\n' + ('\n'.join(f'- {p}' for p in problems) if problems else '- none'))
@@ -129,7 +139,7 @@ def main(argv: list[str]) -> int:
         if r['next']:
             print(f"   next: {r['next']}")
         for key, label in LABELS:
-            for item in r[key]:
+            for item in listed(r, key):
                 print(f'   {label}: {item}')
     return 0
 

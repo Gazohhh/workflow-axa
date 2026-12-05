@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "base": "2ee64a66880534de653174a3ef9d1e604fec7f71",
+  "dirty": {},
+  "snapshots": {
+    "S1": {
+      "hooks/approval.py": "e8efe28f188b1d9b",
+      "skills/resume/SKILL.md": "d44976cc775d1392",
+      "skills/workflow-execute/SKILL.md": "01c8fae33e19686e",
+      "skills/workflow-specify/SKILL.md": "bfae8b9b9faa1960",
+      "skills/workflow/scripts/offers.py": "6d68c4af98d3921b",
+      "skills/workflow/scripts/open_items.py": "6697de8d1b111a78",
+      "skills/workflow/scripts/record.py": "90c04eaf912dfccc",
+      "skills/workflow/scripts/ticket_records.py": "ed4628a84da6a697",
+      "tests/README.md": "1381b6eaa584f40d",
+      "tests/test_owner_questions.py": "782275253fe03d9b",
+      "tests/test_retro_bare_skin_fixes.py": "6a4e5aa1dba0ba40"
+    },
+    "S2": {
+      "hooks/approval.py": "9cb0154a86cd0af1",
+      "skills/workflow/scripts/record.py": "802908f52ddb9a0f",
+      "skills/workflow/scripts/ticket_records.py": "28c8f46f975f0a5b",
+      "tests/test_retro_bare_skin_fixes.py": "dcbbd004c423f121"
+    },
+    "S3": {
+      "hooks/approval.py": "f7b09c647829feb1",
+      "tests/test_retro_bare_skin_fixes.py": "a1193a8be0360e04"
+    },
+    "S4": {
+      "hooks/approval.py": "d6c399c4b5a026f6",
+      "tests/test_retro_bare_skin_fixes.py": "6921dcb229334b9a"
+    },
+    "S5": {
+      "hooks/approval.py": "383f00f36c208e1d",
+      "skills/resume/SKILL.md": "d44976cc775d1392",
+      "skills/workflow-execute/SKILL.md": "01c8fae33e19686e",
+      "skills/workflow-specify/SKILL.md": "bfae8b9b9faa1960",
+      "skills/workflow/scripts/offers.py": "6d68c4af98d3921b",
+      "skills/workflow/scripts/open_items.py": "6697de8d1b111a78",
+      "skills/workflow/scripts/record.py": "802908f52ddb9a0f",
+      "skills/workflow/scripts/ticket_records.py": "28c8f46f975f0a5b",
+      "tests/README.md": "d11de104ddb046fe",
+      "tests/test_owner_questions.py": "782275253fe03d9b",
+      "tests/test_retro_bare_skin_fixes.py": "b13952be2df8229f"
+    },
+    "S6": {
+      "hooks/approval.py": "e6a841a65b0278d4",
+      "skills/workflow/scripts/offers.py": "6d68c4af98d3921b",
+      "skills/workflow/scripts/open_items.py": "6697de8d1b111a78",
+      "skills/workflow/scripts/record.py": "802908f52ddb9a0f",
+      "skills/workflow/scripts/ticket_records.py": "28c8f46f975f0a5b",
+      "skills/resume/SKILL.md": "d44976cc775d1392",
+      "skills/workflow-execute/SKILL.md": "01c8fae33e19686e",
+      "skills/workflow-specify/SKILL.md": "bfae8b9b9faa1960",
+      "tests/README.md": "d11de104ddb046fe",
+      "tests/test_owner_questions.py": "782275253fe03d9b",
+      "tests/test_retro_bare_skin_fixes.py": "a47a86b6dde77f16"
+    },
+    "S7": {
+      "hooks/approval.py": "310f6ae76cef49f2",
+      "skills/workflow/scripts/offers.py": "6d68c4af98d3921b",
+      "skills/workflow/scripts/open_items.py": "6697de8d1b111a78",
+      "skills/workflow/scripts/record.py": "802908f52ddb9a0f",
+      "skills/workflow/scripts/ticket_records.py": "28c8f46f975f0a5b",
+      "skills/resume/SKILL.md": "d44976cc775d1392",
+      "skills/workflow-execute/SKILL.md": "01c8fae33e19686e",
+      "skills/workflow-specify/SKILL.md": "bfae8b9b9faa1960",
+      "tests/README.md": "d11de104ddb046fe",
+      "tests/test_owner_questions.py": "782275253fe03d9b",
+      "tests/test_retro_bare_skin_fixes.py": "809597daad439959"
+    },
+    "S8": {
+      "hooks/approval.py": "dbd4467d824f1a28",
+      "skills/workflow/scripts/offers.py": "6d68c4af98d3921b",
+      "skills/workflow/scripts/open_items.py": "6697de8d1b111a78",
+      "skills/workflow/scripts/record.py": "802908f52ddb9a0f",
+      "skills/workflow/scripts/ticket_records.py": "28c8f46f975f0a5b",
+      "skills/resume/SKILL.md": "d44976cc775d1392",
+      "skills/workflow-execute/SKILL.md": "01c8fae33e19686e",
+      "skills/workflow-specify/SKILL.md": "bfae8b9b9faa1960",
+      "tests/README.md": "d11de104ddb046fe",
+      "tests/test_owner_questions.py": "782275253fe03d9b",
+      "tests/test_retro_bare_skin_fixes.py": "efe77a0f330822a2"
+    },
+    "S9": {
+      "hooks/approval.py": "3449545b33671aca",
+      "skills/workflow/scripts/offers.py": "6d68c4af98d3921b",
+      "skills/workflow/scripts/open_items.py": "6697de8d1b111a78",
+      "skills/workflow/scripts/record.py": "802908f52ddb9a0f",
+      "skills/workflow/scripts/ticket_records.py": "28c8f46f975f0a5b",
+      "skills/resume/SKILL.md": "d44976cc775d1392",
+      "skills/workflow-execute/SKILL.md": "01c8fae33e19686e",
+      "skills/workflow-specify/SKILL.md": "bfae8b9b9faa1960",
+      "tests/README.md": "d11de104ddb046fe",
+      "tests/test_owner_questions.py": "782275253fe03d9b",
+      "tests/test_retro_bare_skin_fixes.py": "efe77a0f330822a2"
+    },
+    "S10": {
+      "tests/README.md": "fb22a0d315f68dec"
+    }
+  }
+}

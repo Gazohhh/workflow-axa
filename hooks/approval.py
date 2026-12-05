@@ -1456,10 +1456,16 @@ def repository_worktrees(common: str) -> list[str]:
     return found
 
 
+BRACE_LIST = re.compile(r'\{[^}]*$|\{.*(?:,|\.\.)')
+
+
 def wildcard_reaches(g, path: str, own_tree: str, common: str) -> str | None:
-    """For a path with wildcards (or braces), another worktree inside its fixed part, or holding it."""
+    """For a path with wildcards (or braces the shell expands: a list or a range), another worktree inside its fixed
+    part, or holding it. A closed brace without a comma or `..`, such as `{lang}`, is plain text; an unclosed one may
+    be a list cut at a quote, so it stays a wildcard."""
     parts = path.replace("\\", "/").split("/")
-    wild = [i for i, part in enumerate(parts) if any(c in part for c in "*?[{")]
+    braces = bool(BRACE_LIST.search(path))
+    wild = [i for i, part in enumerate(parts) if any(c in part for c in "*?[") or (braces and "{" in part)]
     if not wild:
         return None
     prefix = "/".join(parts[:wild[0]]) or "/"
@@ -1486,6 +1492,88 @@ def expanded(path: str) -> list[str]:
 
 def same_common(g, one: str | None, other: str | None) -> bool:
     return bool(one and other) and g.key(plain_path(one)) == g.key(plain_path(other))
+
+
+def merged(main: Path, ref: str) -> bool:
+    try:
+        return subprocess.run(["git", "-C", str(main), "merge-base", "--is-ancestor", ref, "HEAD"],
+                              capture_output=True, timeout=3).returncode == 0
+    except (OSError, subprocess.SubprocessError):
+        return False
+
+
+def other_worktrees(g, own_tree: str, common: str) -> str:
+    """The repository's other worktrees with their branch, and which are merged into the main checkout's branch or
+    have lost their folder, so the agent can suggest removing stale ones; nothing when they can't be read."""
+    try:
+        return describe_worktrees(g, own_tree, common)
+    except (OSError, ValueError):
+        return ""
+
+
+def describe_worktrees(g, own_tree: str, common: str) -> str:
+    shared = Path(plain_path(common))
+    main = shared.parent if shared.name.lower() == ".git" else None
+    head = lambda folder: (folder / "HEAD").read_text(encoding="utf-8").strip() if (folder / "HEAD").is_file() else ""
+    branch = lambda ref: (ref[16:] if ref.startswith("ref: refs/heads/") else f"detached at {ref[:12]}" if ref
+                          else "unknown")
+    main_branch = branch(head(shared)) if main else ""
+    found, missing, linked = [], False, False
+    if main and g.key(real_path(g, str(main))) != g.key(own_tree):
+        found.append(f"{main} (the main checkout, branch {main_branch})")
+    listed = shared / "worktrees"
+    for entry in sorted(listed.iterdir()) if listed.is_dir() else []:
+        try:
+            tree = Path((entry / "gitdir").read_text(encoding="utf-8").strip()).parent
+            ref = head(entry)
+        except OSError:
+            continue
+        if g.key(real_path(g, str(tree))) == g.key(own_tree):
+            continue
+        notes = [f"branch {branch(ref)}"]
+        if not tree.is_dir():
+            notes.append("folder missing")
+            missing = True
+        elif main and ref and merged(main, ref[5:] if ref.startswith("ref: ") else ref):
+            notes.append(f"merged into {main_branch}")
+        links = linked_children(tree)
+        if links:
+            notes.append("linked folders " + ", ".join(links))
+            linked = True
+        found.append(f"{tree} ({', '.join(notes)})")
+    if not found:
+        return ""
+    return (" Other worktrees of this repository: " + "; ".join(found) + ". If one is no longer needed, suggest the "
+            "owner remove it" + (": first remove each linked folder as a link (`cmd /c rmdir <path>\\<link>` "
+                                 "without /s, `rm <path>/<link>` without -r), because `git worktree remove` can delete "
+                                 "through a link into the folder it points to (a Windows junction did); then"
+                                 if linked else "") +
+            " `git worktree remove <path>`" + ("; `git worktree prune` for a missing folder" if missing else "") +
+            "; with one worktree this refusal stops.")
+
+
+def linked_children(tree: Path) -> list[str]:
+    """Top-level entries of a worktree that are symbolic links or Windows junctions, such as a linked node_modules."""
+    try:
+        children = list(tree.iterdir())
+    except OSError:
+        return []
+    return sorted(child.name for child in children if linked(child))
+
+
+def linked(child: Path) -> bool:
+    try:
+        return child.is_symlink() or is_junction(child)
+    except OSError:
+        return False
+
+
+def is_junction(path: Path) -> bool:
+    """os.path.isjunction exists from Python 3.12; before it, a junction's reparse tag is read from lstat."""
+    if hasattr(os.path, "isjunction"):
+        return os.path.isjunction(path)
+    import stat
+    return getattr(os.lstat(path), "st_reparse_tag", 0) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1)
 
 
 def other_worktrees_exist(own_tree: str, common: str) -> bool:
@@ -1528,7 +1616,7 @@ def another_worktree(event: dict, targets: list, project, g) -> str | None:
         return ("workflow-axa: this command writes to a place known only while it runs (a variable, command output, "
                 "xargs, find -exec, a script it runs or an inline program), so the checker can't tell which worktree "
                 "it changes; this repository has more than one. Write each destination as an explicit path in a plain "
-                "command and retry.")
+                "command and retry." + other_worktrees(g, own_tree, common))
     places = [(where, label, kind == "path") for kind, where, label in targets
               if kind in ("path", "git") and g.is_absolute(plain_path(where))]
     only_records = all(kind == "path" and project.is_record(where) for kind, where, _ in targets)
@@ -1544,7 +1632,7 @@ def another_worktree(event: dict, targets: list, project, g) -> str | None:
         if tree:
             return (f"workflow-axa: {label} uses a wildcard that can reach another worktree ({tree}) than this "
                     f"session's ({project.root}); an approval given here doesn't cover it. Name the files explicitly, "
-                    "or start the session in that worktree and retry.")
+                    "or start the session in that worktree and retry." + other_worktrees(g, own_tree, common))
     places = [(each, label, may_be_record) for where, label, may_be_record in places for each in expanded(where)]
     for where, label, may_be_record in places:
         real = real_path(g, where)
