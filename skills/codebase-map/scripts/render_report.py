@@ -31,7 +31,7 @@ MAX_BYTES = 8 * 1024 * 1024
 STATES = {'draft', 'awaiting-approval', 'approved', 'inspection', 'superseded'}
 CHANGE = {'unchanged', 'added', 'modified', 'removed'}
 BASIS = {'observed', 'inferred', 'unknown', 'proposed'}
-RENDERER_VERSION = '2.13.0'
+RENDERER_VERSION = '2.14.0'
 
 
 def ui_module():
@@ -350,6 +350,12 @@ def validate(data: dict, root: Path) -> dict[str, dict]:
             raise ValueError('Approved state needs matching recorded approval revision')
         for field in ('record', 'response'):
             text(approval.get(field), f'approval.{field}')
+    if 'task_report' in data:
+        if 'screen_change' in data:
+            raise ValueError('screen_change belongs in task_report when the report has one')
+    elif data.get('report_kind', 'review') == 'review':
+        # Retro 2026-12-05: a UI plan report without task_report skipped this check and was approved with no kit item named.
+        task_module().check_screen_change(data, data.get('screen_change'), 'screen_change', state in ('awaiting-approval', 'approved'))
     if 'ui_review' in data:
         ui_module().validate(data, root, sources, renderer_api())
     if 'task_report' in data:

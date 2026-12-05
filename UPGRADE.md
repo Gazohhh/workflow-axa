@@ -1,4 +1,8 @@
-# Upgrade to workflow-axa 2.13.0
+# Upgrade to workflow-axa 2.14.0
+
+## Upgrade to 2.14.0 (from 2.13.0)
+
+No migration of saved reports or task records. Update the plugin (`claude plugin marketplace update gazohhh`, `claude plugin update workflow-axa@gazohhh`) and replace the Codex skill copies from the release ZIP, then start new sessions. No hook changed. A new plan report without `task_report` that waits for approval needs a top-level `"screen_change": "visible"` or `"none"`; `visible` needs the application `ui_review` screen diagram. Reports already rendered are not checked again. Remove any second copy of `workflow` or `codebase-map` under `~/.claude/skills` (links only), or call the skills with the `workflow-axa:` prefix: an old copy has none of these checks. The rules version stays 1.9.0.
 
 ## Upgrade to 2.13.0 (from 2.12.0)
 

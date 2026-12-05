@@ -33,6 +33,20 @@ def sourced(row, sources, api, name):
     api.text(row.get("locator"), f"{name}.locator")
 
 
+def check_screen_change(data, screen, name, required):
+    """The one owner of the screen_change rule; render_report.py calls it for reviews without task_report."""
+    if screen is None and required:
+        raise ValueError(f'{name} is required: "visible" when users see any change on screen '
+                         '(order, text, which rows show, layout), otherwise "none"')
+    if screen is not None and screen not in {"visible", "none"}:
+        raise ValueError(f'{name} must be "visible" or "none"')
+    ui = data.get("ui_review")
+    if screen == "visible" and not (isinstance(ui, dict) and ui.get("kind") == "application"):
+        raise ValueError("A change users can see needs its screen diagram: add ui_review (kind application) "
+                         "with current and proposed screens, each proposed screen naming the kit or existing "
+                         "elements it copies; see UI-FLOW.md and ui-design step 3")
+
+
 def validate(data, sources, api):
     report = data["task_report"]
     fields(report, "task_report", ("phase", "agreement", "sections", "tickets", "checks", "acceptance_results"), ("completion", "screen_change", "attention"))
@@ -40,16 +54,8 @@ def validate(data, sources, api):
     if report["phase"] not in PHASES:
         raise ValueError("task_report.phase is invalid")
     # Design retro: a plan copied a sibling report without ui_review and asked approval for a visible change.
-    screen = report.get("screen_change")
-    if screen is None and (data["state"] in {"awaiting-approval", "approved"} or report["phase"] == "planning"):
-        raise ValueError('task_report.screen_change is required: "visible" when users see any change on screen '
-                         '(order, text, which rows show, layout), otherwise "none"')
-    if screen is not None and screen not in {"visible", "none"}:
-        raise ValueError('task_report.screen_change must be "visible" or "none"')
-    ui = data.get("ui_review")
-    if screen == "visible" and not (isinstance(ui, dict) and ui.get("kind") == "application"):
-        raise ValueError("A change users can see needs its screen diagram: add ui_review (kind application) "
-                         "with current and proposed screens; see UI-FLOW.md and ui-design step 3")
+    check_screen_change(data, report.get("screen_change"), "task_report.screen_change",
+                        data["state"] in {"awaiting-approval", "approved"} or report["phase"] == "planning")
     agreement = report["agreement"]
     fields(agreement, "agreement", ("status", "summary"), ("revision", "response", "source", "locator"))
     api.text(agreement["summary"], "agreement.summary")

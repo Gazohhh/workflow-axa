@@ -33,6 +33,7 @@ Default zoom is 100% native size inside a locally scrollable panel. A task repor
 | `mode` / `state` | current/proposed/compare; inspection/draft/awaiting-approval/approved/superseded. Current-only uses inspection. |
 | `snapshot` | Repository label, optional branch/worktree, inspection basis and limits. Do not call uncommitted work a clean HEAD snapshot. |
 | `boundaries`, `open_decisions` | Text arrays for exclusions and unresolved material decisions. Open decisions prevent approval-ready state. |
+| `screen_change` | A review without `task_report`: required in approval-ready state, `visible` (users see any change on screen) or `none`. `visible` needs the application `ui_review` screen diagram, whose proposed screens name the kit or existing elements they copy ([UI-FLOW.md](UI-FLOW.md)). With `task_report`, put it there instead ([TASK-REPORT.md](TASK-REPORT.md)). |
 | `write_paths` | Optional array of repository-relative files, or folders ending in `/`, that the plan may change. Shown as the first "What will not change" item and stored in the report manifest; after approval the phase gate blocks other file writes (task records stay writable). No wildcards, `..` or absolute paths. |
 | `sources` | `id`, existing root-relative `path`, `role`. Approval-ready needs plan/todo/findings roles. Only hashes/paths, not source contents, are copied automatically. |
 | `requirements` | `id`, `text`, `origin` identifying an actual request/answer/policy. |
