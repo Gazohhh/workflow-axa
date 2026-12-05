@@ -1,4 +1,4 @@
-# Workflow AXA — 2.14.0
+# Workflow AXA — 2.15.0
 
 **One command:** `/workflow` (Claude plugin: `/workflow-axa:workflow`). The agent reads your repository, clarifies consequential choices, presents an offer and asks one question, then builds and checks the approved work. You can also ask it to **explain or review** code without creating task records or an offer.
 
@@ -48,6 +48,8 @@ When the work makes something a person reads, such as a message, report, dashboa
 A message that another agent sends through T3 Code never approves, narrows or stops an offer; only the owner's own messages do. An offer can list `run: <exact command>` for a project's own test runner that the approval hook would otherwise refuse in a repository with several worktrees.
 
 A plan report that asks for approval says whether users see a change on screen. A visible change needs its screen diagram, where each proposed screen names the kit part or existing element it copies, so the owner sees the chosen component before approving.
+
+A small addition to an approved offer is `record.py offer extend`: the revision lists only what changed first, then the whole offer, and still needs the owner's answer. When the approval hook refuses a command because a repository has several worktrees, it names them and says which are merged, which folders are missing, and which hold a linked folder (such as a `node_modules` junction), to be unlinked before removal.
 
 ## This update: `/workflow` routes to four phase skills
 

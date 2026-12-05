@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "presentation_format": 5,
+  "id": 3,
+  "task": "2026-12-05-retro-bare-skin-session",
+  "created": "2026-12-05T11:25:34+00:00",
+  "canonical": {
+    "behaviour": "Publish the four bare-skin fixes as release 2.15.0. Commit the delivered work on retro/bare-skin-whatsapp-friction, pull origin/main into it (it holds release 2.14.0, which changed workflow-specify and tests/README.md; conflicts are merged keeping both), rerun the full suite, set the version to 2.15.0 in the release records as 2.14.0 did, commit the release, push it to origin main, then a separate release-records commit and push. After the push: build the release ZIP, update the Claude plugin from Git and refresh the Codex skill copies from the ZIP, then run a hook check on the installed copy. The bare-skin agent's wider junction requests stay out. Added: Also set RENDERER_VERSION in the report renderer to 2.15.0, as 2.14.0 did; test_screen_flow checks it against plugin.json.",
+    "paths": [
+      ".claude-plugin/plugin.json",
+      "CHANGELOG.md",
+      "README.md",
+      "UPGRADE.md",
+      "VALIDATION.md",
+      "docs/ARCHITECTURE.md",
+      "docs/DESIGN.md",
+      "docs/RULE-CONTRACTS.md",
+      "docs/plans/2026-12-05-retro-bare-skin-session/",
+      "hooks/approval.py",
+      "skills/codebase-map/scripts/render_report.py",
+      "skills/resume/SKILL.md",
+      "skills/rule-maker/rules/version.json",
+      "skills/workflow-execute/SKILL.md",
+      "skills/workflow-specify/SKILL.md",
+      "skills/workflow/TASK-FOLDER.md",
+      "skills/workflow/scripts/offers.py",
+      "skills/workflow/scripts/open_items.py",
+      "skills/workflow/scripts/record.py",
+      "skills/workflow/scripts/ticket_records.py",
+      "tests/README.md",
+      "tests/behavioral/",
+      "tests/test_approval_hook.py",
+      "tests/test_offers.py",
+      "tests/test_owner_questions.py",
+      "tests/test_record_context.py",
+      "tests/test_retro_bare_skin_fixes.py"
+    ],
+    "operations": [
+      "claude plugin marketplace update gazohhh",
+      "claude plugin update workflow-axa@gazohhh",
+      "git add",
+      "git commit",
+      "git merge",
+      "git pull",
+      "git push",
+      "refresh the workflow-axa skill copies in ~/.agents/skills from the 2.15.0 release ZIP",
+      "run: tools/build_release.py",
+      "run: tools/verification_summary.py --run --write VALIDATION.md"
+    ],
+    "delegable_paths": [],
+    "delegable_operations": [],
+    "exclusions": [
+      "No change to hooks/hooks.json or global settings, and no global_policy.py or activate_rules.py --apply.",
+      "No force push, rebase, reset or tag.",
+      "No removal of worktrees in d:\\bare-skin, and none of the bare-skin agent's wider junction requests."
+    ],
+    "conditions": [
+      "If the hook refuses `git -C D:/workflow-axa pull` from this worktree, the owner runs that pull.",
+      "The push to main is a fast-forward of origin/main; if origin moved again, pull again first."
+    ],
+    "checks": [
+      "After the plugin update, a hook check on the installed copy: a comma-less brace command passes and a stale-worktree refusal names the worktrees.",
+      "Full suite (python -X utf8 -m unittest discover -s tests -p \"test_*.py\") passes after the pull and after the version change.",
+      "completion_check.py check passes after a rebaseline onto the pulled main.",
+      "python -X utf8 -I tools/validate.py passes at 2.15.0."
+    ],
+    "parent": null,
+    "parent_provenance": null
+  },
+  "hash": "7a0d1176fc5eb8f5",
+  "display": "",
+  "state": "approved",
+  "presentation_decision": null,
+  "decision": {
+    "session": "3b8b36d1-65e2-43ce-83b8-f21a0baf45a2",
+    "turn": "fc3b57c9-fa7b-4178-b860-4550c50968e8",
+    "presentation": "9e494cca-73d0-403a-9a57-e714cb3d2ae2",
+    "recorded": "2026-12-05T11:26:26+00:00"
+  },
+  "supersedes": 2,
+  "superseded_by": null
+}

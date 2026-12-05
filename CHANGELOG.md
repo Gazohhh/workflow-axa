@@ -1,5 +1,21 @@
 # Changelog
 
+## 2.15.0 — documented ticket states, review snapshot notes, offer extend, clearer worktree refusals (2026-12-05)
+
+Task records: docs/plans/2026-12-05-retro-bare-skin-session. From a retro of a bare-skin session.
+
+**Documented ticket states.** A ticket whose Status is `Implemented — verification pending` (any dash or capital) now ticks with `record.py tick` and `open_items.py` lists it as IMPLEMENTED, VERIFICATION PENDING. The word "pending" in the state's own name was read as unfinished verification; a pending human check or other words after the name still refuse.
+
+**Review snapshot notes.** `record.py append` and `new` print a note (never a refusal) when a FINDINGS.md review line names an S-ID with no snapshot, or is not in the form `completion_check.py` reads. workflow-execute step 6 says so.
+
+**Offer extend.** `record.py offer extend <task> <id> <additions.json>` adds paths, operations, checks or one sentence of behaviour to the current offer; added paths become delegable when the offer delegated all its files. `offer revise` keeps the earlier delegable paths and operations when its input leaves them out, and says so. New offers use presentation format 5: a revision opens with "Changed since offer #N", and "Delegable files" reads "All allowed files." when they equal the allowed files. Offers in formats 1 to 4 render as before. A revision is still approved only through its own presented question and the owner's answer.
+
+**Worktree refusals.** In a repository with several worktrees, a brace without a comma such as `{lang}` is no longer read as a wildcard; brace lists, nested or quoted, still are. Sed and grep text gets no exemption (owner's decision). Both worktree refusals list the other worktrees with their branch, which are merged into the main branch and which folders are missing, and name any top-level linked folder (a `node_modules` junction) with the advice to remove it as a link first: removing a worktree deleted a main checkout's packages through such a junction.
+
+**Tests.** `test_retro_bare_skin_fixes.py` (30 cases from the session's real text, including a real junction fixture whose target stays untouched).
+
+**Not checked:** a live session with the new hook before this release. Until an installation has this version, a format 5 offer made with the new scripts is approved only in the text the installed hook prints.
+
 ## 2.14.0 — a UI plan names its kit parts before approval; Frigate retro fixes (2026-12-05)
 
 Task records: docs/plans/2026-12-05-retro-ui-kit-gate and docs/plans/2026-11-28-retro-frigate-session.

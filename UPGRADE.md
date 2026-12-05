@@ -1,4 +1,8 @@
-# Upgrade to workflow-axa 2.14.0
+# Upgrade to workflow-axa 2.15.0
+
+## Upgrade to 2.15.0 (from 2.14.0)
+
+No migration of task records or offers. Update the plugin (`claude plugin marketplace update gazohhh`, `claude plugin update workflow-axa@gazohhh`) and replace the Codex skill copies from the release ZIP, then start new sessions: `hooks/approval.py` changed (worktree refusals) and so did the record scripts. Offers already presented keep their text; new offers use presentation format 5. An older installed hook prints format 5 offers without the "Changed since" section and without "All allowed files.", so an offer presented from the new scripts' text is not approved there. Until the installation is updated, present the text that the installed `record.py offer present` prints. The rules version stays 1.9.0.
 
 ## Upgrade to 2.14.0 (from 2.13.0)
 

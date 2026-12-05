@@ -68,9 +68,14 @@
   },
   "hash": "c88a46c049df3148",
   "display": "",
-  "state": "draft",
+  "state": "superseded",
   "presentation_decision": null,
-  "decision": null,
+  "decision": {
+    "session": "3b8b36d1-65e2-43ce-83b8-f21a0baf45a2",
+    "turn": "55f9260c-ee7e-48b5-a1ef-5397c13055d0",
+    "presentation": "87b84e68-3fca-4368-b0ed-38a7da6fddb8",
+    "recorded": "2026-12-05T10:51:04+00:00"
+  },
   "supersedes": 1,
-  "superseded_by": null
+  "superseded_by": 3
 }

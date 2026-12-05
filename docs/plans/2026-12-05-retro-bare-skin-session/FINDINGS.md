@@ -79,3 +79,15 @@ Source session: d:\bare-skin, transcript `~/.claude/projects/D--bare-skin/f5bd92
 - Narrowed: R4 has no sed/grep exemption (owner, D5). Added inside R4: refusals name linked folders and say to remove them as links first (E13).
 - Not done, needs the owner: E13's wider requests from the bare-skin agent (WORKTREE-DEPENDENCIES.md warning that `git worktree remove` can delete through a junction; a cleanup that unlinks or refuses; a removal test). Commit, push and sync into D:\workflow-axa. No live host run of the changed hook or skills.
 - Retained: task records only; scratch files in the session scratchpad are disposable.
+
+## Release 2.15.0 (2026-12-05, offers #2 and #3)
+
+- E14: offer #2 presented from this worktree's scripts was refused by the live 2.14 hook: its renderer has no "Changed since" section (nor "All allowed files."), so the shown text differed. Offers #2 and #3 were presented with the 2.14 scripts' text (`git archive 312a56c`, byte-equal to 936c406's). Stated in UPGRADE and CHANGELOG.
+- V14: fixes committed (abd378d); `git pull --no-rebase origin main` merged release 2.14.0 (936c406) without conflicts; baseline renewed to 936c406 with the 2.14.0 task's paths dropped.
+- Review S11: subagent a6baced8 (independent) failed: release 2.15.0 edits and the merge of workflow-specify and tests/README.md (both sides kept, bumps correct); finding (low) the UPGRADE mixed-version note named only revisions, while "All allowed files." also differs.
+- Review S12: subagent a6baced8 (independent) passed: UPGRADE mixed-version sentence and README worktree paragraph after the S11 repair.
+- V15: the first `verification_summary.py --run --write` was stale (files edited during the run) and the clean run (`tests.log`, tree unchanged) had one failure: test_screen_flow `test_report_manifest_tracks_new_renderer_version`, because `RENDERER_VERSION` was still 2.14.0. Offer #3 adds render_report.py; after the bump test_screen_flow `Ran 56 tests` `OK`.
+- Review S13: agent (self) passed: render_report.py, the one-line RENDERER_VERSION bump to 2.15.0, the same change 2.14.0 made.
+
+- Review S14: subagent a6baced8 (independent) passed: every 2.15.0 release file (S11 and S12 text unchanged, render_report.py RENDERER_VERSION, VALIDATION.md 1789 ran, 0 failed, 14 skipped, validator PASS).
+- E15: VALIDATION.md for 2.15.0 ran with git 2.38.0 (2.14.0 recorded 2.53.0) and a host that cannot create symlinks: 12 symlink tests skipped that ran for 2.14.0, while the 16 Pillow tests ran this time. The new junction tests ran (mklink /J needs no privilege).

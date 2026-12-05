@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "base": "2ee64a66880534de653174a3ef9d1e604fec7f71",
+  "base": "936c406c8dfd14fed80db161cb1d6ed96214fea3",
   "dirty": {},
   "snapshots": {
     "S1": {
@@ -97,6 +97,59 @@
     },
     "S10": {
       "tests/README.md": "fb22a0d315f68dec"
+    },
+    "S11": {
+      ".claude-plugin/plugin.json": "59a681665651fb9f",
+      "CHANGELOG.md": "bc18d77dc8c0d585",
+      "README.md": "daeea4b93eecc65f",
+      "UPGRADE.md": "38954b914337183a",
+      "docs/DESIGN.md": "c1576432fd26d32b",
+      "skills/rule-maker/rules/version.json": "d6fa0a46feba0d01",
+      "skills/workflow-specify/SKILL.md": "7927dfcda6e15b90",
+      "tests/README.md": "cdd7b3ad60c773b4",
+      "tests/behavioral/engineering-rules.json": "177aa5427bb8bd72",
+      "tests/behavioral/rules-audit-kit.json": "aaf35b167d3c7d49",
+      "tests/behavioral/rules-readiness.json": "124d3df65b1888d3",
+      "tests/behavioral/ui-design.json": "33c6e5c3241ccb5c"
+    },
+    "S12": {
+      "README.md": "b6c83366fdeeee56",
+      "UPGRADE.md": "58206ac337c34c05"
+    },
+    "S13": {
+      "skills/codebase-map/scripts/render_report.py": "7e0a576944712e1d"
+    },
+    "S14": {
+      ".claude-plugin/plugin.json": "59a681665651fb9f",
+      "CHANGELOG.md": "bc18d77dc8c0d585",
+      "README.md": "b6c83366fdeeee56",
+      "UPGRADE.md": "58206ac337c34c05",
+      "VALIDATION.md": "e95269e00961134f",
+      "docs/DESIGN.md": "c1576432fd26d32b",
+      "skills/codebase-map/scripts/render_report.py": "7e0a576944712e1d",
+      "skills/rule-maker/rules/version.json": "d6fa0a46feba0d01",
+      "skills/workflow-specify/SKILL.md": "7927dfcda6e15b90",
+      "tests/README.md": "cdd7b3ad60c773b4",
+      "tests/behavioral/engineering-rules.json": "177aa5427bb8bd72",
+      "tests/behavioral/rules-audit-kit.json": "aaf35b167d3c7d49",
+      "tests/behavioral/rules-readiness.json": "124d3df65b1888d3",
+      "tests/behavioral/ui-design.json": "33c6e5c3241ccb5c"
     }
-  }
+  },
+  "rebased": [
+    {
+      "base": "2ee64a66880534de653174a3ef9d1e604fec7f71",
+      "date": "2026-12-05",
+      "dropped": [
+        "VALIDATION.md",
+        "skills/codebase-map/REPORT.md",
+        "skills/codebase-map/UI-FLOW.md",
+        "skills/codebase-map/examples/review.json",
+        "skills/codebase-map/scripts/render_report.py",
+        "skills/codebase-map/scripts/task_report.py",
+        "tests/test_record_context.py",
+        "tests/test_task_report.py"
+      ]
+    }
+  ]
 }

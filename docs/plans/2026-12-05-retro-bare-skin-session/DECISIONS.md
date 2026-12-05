@@ -9,3 +9,5 @@
 - D5 (2026-12-05, by: user): Q2 answered "a. Drop the exemption (Recommended)" through the question tool: the hook gets no exemption for sed scripts or grep/rg patterns; R4 keeps the brace rule and the refusals that name the worktrees.
 
 - D6 (2026-12-05, by: user): offer #2 answered "Approve from this summary" through the question tool: commit, pull origin/main, release 2.15.0, push, then update the installs.
+
+- D7 (2026-12-05, by: user): offers #2 and #3 answered "Approve from this summary" through the question tool: release 2.15.0 (commit, pull, push, ZIP, installs); #3 adds the renderer version string.
