@@ -19,6 +19,7 @@ spec.loader.exec_module(renderer)
 def extended(data):
     source = data["sources"][0]["id"]
     evidence = {"source": source, "locator": "Fixture agreement and results"}
+    data.pop("screen_change", None)  # the task report owns it
     data["task_report"] = {
         "phase": "planning", "screen_change": "none",
         "agreement": {"status": "approved", "revision": "A1", "summary": "Behavior agreed. The plan waits for approval.",
@@ -570,6 +571,31 @@ class ScreenChangeTests(unittest.TestCase):
         self.data["task_report"].pop("screen_change")
         with self.assertRaisesRegex(ValueError, "screen_change is required"):
             self.render()  # a combined-gates plan is a draft and still declares it
+
+    def test_review_without_task_report_declares_screen_change(self):
+        # Retro 2026-12-05: a UI plan started from examples/review.json had no task_report, skipped this gate and was
+        # approved with no kit item named; the owner then rejected the agent's later choice mid-build.
+        self.assertEqual(self.data["state"], "awaiting-approval")
+        self.data.pop("screen_change")
+        with self.assertRaisesRegex(ValueError, "^screen_change is required"):
+            self.render()
+        self.data["screen_change"] = "visible"
+        with self.assertRaisesRegex(ValueError, "needs its screen diagram"):
+            self.render()
+        self.data["screen_change"] = "maybe"
+        with self.assertRaisesRegex(ValueError, '"visible" or "none"'):
+            self.render()
+        self.data["screen_change"] = "none"
+        self.render()
+        self.data["state"] = "draft"
+        self.data.pop("screen_change")
+        self.render()  # without task_report, only approval-ready reviews must declare it
+
+    def test_screen_change_lives_in_one_place(self):
+        self.data = extended(self.data)
+        self.data["screen_change"] = "none"
+        with self.assertRaisesRegex(ValueError, "belongs in task_report"):
+            self.render()
 
 
 class WordingTests(unittest.TestCase):

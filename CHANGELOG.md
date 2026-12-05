@@ -1,5 +1,17 @@
 # Changelog
 
+## 2.14.0 — a UI plan names its kit parts before approval; Frigate retro fixes (2026-12-05)
+
+Task records: docs/plans/2026-12-05-retro-ui-kit-gate and docs/plans/2026-11-28-retro-frigate-session.
+
+**Screen change in every plan report.** A plan report waiting for approval (or approved) now has to say whether users see a change on screen, also when it has no `task_report`: top-level `screen_change`, `visible` or `none`. `visible` needs the application screen diagram (`ui_review`), and in `reuse` mode each proposed screen there already has to name the kit or existing element it copies. Before, only reports with a `task_report` were checked, and the starting template `codebase-map/examples/review.json` had none, so a UI plan could be approved with no kit part named. In a command-center session the agent then picked a table block after approval and the owner rejected it mid-build. With a `task_report`, `screen_change` stays there, and a second copy at the top level is refused. With a design kit, an element's `locator` names the kit item and variant (UI-FLOW.md), and `workflow-specify` asks the offer's behaviour summary to name them too.
+
+**Frigate retro fixes** (commit 2ee64a6, not released before): `completion_check.py rebaseline` renews a worktree task's baseline, and each path it would stop counting must be named with `--drop`; `record.py tick` quotes the word that blocked a ticket and no longer reads "0 failed" as incomplete; `record.py append` assigns the next free V/S number; `workflow-specify` asks each ticket to update the documents for what it builds and the question's text to be the `--question` output unchanged.
+
+**Tests.** `test_task_report.py`: an approval-ready review without `task_report` must declare `screen_change`; `visible` needs the screen diagram; a duplicate is refused. `test_retro_frigate_fixes.py` for the Frigate fixes.
+
+**Not checked:** a live session. The command-center report that started this was made by a stale local copy of `codebase-map` (schema 1) under `~/.claude/skills`, which this release does not reach; session start already names such copies.
+
 ## 2.13.0 — agent messages are not the owner's; fewer false refusals (2026-11-27)
 
 Task records: docs/plans/2026-11-27-retro-fixes. From a retro of two long sessions (Hooqd and the Xerocast launcher).

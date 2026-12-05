@@ -1,4 +1,4 @@
-# Workflow AXA — 2.13.0
+# Workflow AXA — 2.14.0
 
 **One command:** `/workflow` (Claude plugin: `/workflow-axa:workflow`). The agent reads your repository, clarifies consequential choices, presents an offer and asks one question, then builds and checks the approved work. You can also ask it to **explain or review** code without creating task records or an offer.
 
@@ -46,6 +46,8 @@ Full replacement package: **22 skills** (14 workflow-axa skills plus 8 that bega
 When the work makes something a person reads, such as a message, report, dashboard or document, code review, plan review and `/spar` start with an output read. A fresh reviewer sees only the finished output and who reads it, says which question each part answers, and names the obvious questions left out. The owner gets those in one question before delivery, except the ones that the agreement or the approved offer excludes in words. Agent instructions and rewordings that keep the content are left out. Rule, with its other cases (plans, no subagents): "Output read" in [AUDIT.md](skills/workflow/AUDIT.md).
 
 A message that another agent sends through T3 Code never approves, narrows or stops an offer; only the owner's own messages do. An offer can list `run: <exact command>` for a project's own test runner that the approval hook would otherwise refuse in a repository with several worktrees.
+
+A plan report that asks for approval says whether users see a change on screen. A visible change needs its screen diagram, where each proposed screen names the kit part or existing element it copies, so the owner sees the chosen component before approving.
 
 ## This update: `/workflow` routes to four phase skills
 

@@ -4,6 +4,7 @@
   "revision": "P1",
   "mode": "compare",
   "state": "awaiting-approval",
+  "screen_change": "none",
   "snapshot": {
     "repository": "Synthetic scoreboard fixture — example only",
     "branch": "Local illustrative files; no application branch",

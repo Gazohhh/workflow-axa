@@ -1,0 +1,26 @@
+# Retro fix: a UI plan cannot be approval-ready without its kit selection (command-center, 2026-12-05)
+
+## Current checkpoint
+- Updated / phase: 2026-12-05; implementing items 1-5.
+- Agreement / approval: the owner answered "Ok" (2026-12-05) to the proposal "Shall I implement items 1–5?" below. No offer file; those words are the scope, as in docs/plans/2026-11-28-retro-frigate-session. VALIDATION.md rewrite (`verification_summary.py --write`), commits, push, publish and plugin reinstall were not approved.
+- Implementation: items 1-5 done (FINDINGS F6, F7 correct the cause: a stale local codebase-map copy built the report). Targeted tests: 233 OK. validate: FAIL only on VALIDATION.md still saying 2.13.0; fixing it needs the owner's OK for `tools/verification_summary.py --run --write`.
+- Full suite 2026-12-05: `Ran 1759 tests` `FAILED (failures=6, skipped=20)`. Five failures are the same VALIDATION.md line (2.13.0 vs 2.14.0; test_docs_consistency x2, test_package x2, test_validate_budgets). The sixth, test_record_safety `test_parallel_appends_lose_nothing`, passes alone (`OK`); it is the known leftover-lock flake recorded in the Frigate task's V13.
+- Next safe action: the owner decides on the VALIDATION.md rewrite, the commit and removing the stale `~/.claude/skills` links.
+
+## Owner request (2026-12-05, from the command-center retro, item 3)
+Make the "plan report names the exact kit component before approval" step hard to skip. Proposed by the owner: the codebase-map plan report refuses `state: "awaiting-approval"` for a plan that changes application UI unless every new or changed screen part names its selected kit item (id, source, variant), like the existing open-decisions refusal. Check whether workflow / ui-design / workflow-specify text should point to the gate. Change only the source copy. Follow this repo's release process; no push or publish without the owner's OK.
+
+## What happened (evidence in FINDINGS.md)
+The developer-logs plan report (`review-r1.json`, rendered by plugin 2.13.0) was approval-ready with no `task_report` and no `ui_review`. The renderer already has the gate the owner asked for, but only inside `task_report`: `screen_change` is required there, `visible` requires an application `ui_review`, and `reuse` mode requires `elements` (the kit/existing element each proposed screen copies) on every proposed screen. A report without `task_report` skips all of it. The template the docs say to start from, `codebase-map/examples/review.json`, is itself approval-ready without `task_report`, so copying it skips the gate by default.
+
+## Proposed fix (smallest)
+1. `skills/codebase-map/scripts/render_report.py`, approval-ready block (`state` awaiting-approval or approved, `report_kind` review): when the report has no `task_report`, require a top-level `screen_change` (`visible` or `none`), and `visible` requires an application `ui_review`, with the same message `task_report.py` uses. With `task_report` present nothing changes (its own check stays the one owner); a top-level `screen_change` beside a `task_report` is refused so the fact lives in one place. The existing `reuse`-mode rule then forces `elements` on every proposed screen, so the kit item is named before approval.
+2. `skills/codebase-map/examples/review.json`: add `"screen_change": "none"` (it has no screen change), so the starting template carries the question.
+3. Docs, one line each: `codebase-map/REPORT.md` (the field and the refusal), `codebase-map/UI-FLOW.md` `elements` (with a design kit, `locator` names the kit item id and variant, e.g. shadcnuikit `scroll-shadow13`, and `source` the kit screen/snapshot or the item's file), `workflow-specify` step 5 (the offer's behaviour summary names each new or changed screen part's kit item, so "Approve from this summary" also sees it, and the report refuses approval without it).
+4. Tests: `tests/test_reports.py` (or `test_task_report.py`): an approval-ready report without `task_report` and without `screen_change` is refused; `visible` without `ui_review` is refused; `none` passes; `screen_change` beside `task_report` is refused. Fixtures that set awaiting-approval with `ui_review` (`tests/kit_fixture.py`, `tests/test_screen_flow.py`) set `screen_change: "visible"`.
+5. Release records as this repo does for a behaviour change: version 2.14.0 in plugin.json, version.json `package_version`, CHANGELOG, UPGRADE (reports without `task_report` now need `screen_change`), VALIDATION counts via `tools/validate.py`. `verification_summary.py --run --write` only with the owner's OK.
+
+Not changed: the `elements` field set (no new `variant` field; it would break every existing reuse element), `behaviour-only` mode (it means markup stays as it is, so it has no new parts to name), the approval hook, and the local copies under `~/.claude/skills` (see FINDINGS F4).
+
+## Checks
+Targeted: `python -X utf8 -m unittest tests.test_reports tests.test_task_report tests.test_screen_flow tests.test_kit_screens tests.test_quick_preview tests.test_record_context tests.test_flowcharts`. Then `python -X utf8 -I tools/validate.py` and the full suite per tests/README.md. Replay: the developer-logs `review-r1.json` through `--validate-input` must now be refused with the screen_change message.

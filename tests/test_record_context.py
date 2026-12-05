@@ -95,7 +95,7 @@ class RecordContextTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'another approval request'): self.render()
 
     def test_new_proposal_does_not_replace_existing_approval(self):
-        self.data['report_kind']='review';self.data['revision']='P2'
+        self.data['report_kind']='review';self.data['revision']='P2';self.data['screen_change']='none'
         out=self.render()
         self.assertIn('Approved · P1',out)
         self.assertIn('Approve plan P2',out)
