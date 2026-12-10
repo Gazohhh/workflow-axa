@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+from live_results import assert_result
 ROOT=Path(__file__).resolve().parents[1]
 def load(name,path):
  spec=importlib.util.spec_from_file_location(name,ROOT/path)
@@ -128,11 +130,13 @@ class LiveCaseContractTests(unittest.TestCase):
  def test_authored_cases_never_claim_execution(self):
   data=json.loads((ROOT/'tests/behavioral/rules-audit-kit.json').read_text())
   self.assertEqual(data['candidate_version'],json.loads((ROOT/'.claude-plugin/plugin.json').read_text())['version'])
-  self.assertEqual(data['status'],'AUTHORED_NOT_RUN')
+  # The file may say AUTHORED_NOT_RUN only while no case has a recorded result.
+  if data['status']=='AUTHORED_NOT_RUN':
+   self.assertTrue(all(case['result']=='NOT_RUN' for case in data['cases']))
   self.assertEqual(len(data['cases']),30)
   self.assertEqual(len({c['id'] for c in data['cases']}),30)
   for case in data['cases']:
-   self.assertEqual(case['result'],'NOT_RUN')
+   assert_result(self,case)  # NOT_RUN until observed; a recorded result needs its candidate and evidence
    self.assertTrue(case['prompt'] and case['expected'] and case['preparation'])
 
 if __name__=='__main__':unittest.main()

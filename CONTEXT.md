@@ -57,6 +57,13 @@ One unit of a task with its own checks and status. In the report JSON, `tasks[]`
 **Checkpoint**:
 The task record's current state: phase, approvals and what happens next.
 
+**Task baseline**:
+The one full run of a task's planned checks before its first change, with each failing test's name and first error line (`skills/workflow/TASK-FOLDER.md` "Baseline before this change"). Tickets compare against it and run only their affected checks plus earlier failures; it is renewed only when the environment or base commit changes. Not the review baseline that `completion_check.py baseline` writes (`completion.json`).
+_Avoid_: per-ticket baseline
+
+**Unplaced write**:
+A shell command that may write, whose destination the hook checker can't name. In a workflow session the hook refuses it unless the approved offer lists it as `run: <the exact command>`.
+
 **Lightweight edit**:
 An exact, low-risk change that nobody can notice. It needs no separate agreement but is still asked: it gets the minimal offer (its files, its check and a one-line why) and the one question, then one review and the short delivery.
 
@@ -92,7 +99,7 @@ A rules-readiness exception the user grants for one named piece of work while pr
 _Avoid_: scoped exception
 
 **Recipe**:
-The order of steps for one kind of job (bug, feature, ui, refactor and so on), in `skills/workflow/flows/`. The router picks one from `flows/INDEX.md`; the skills it names do the work.
+The order of steps for one kind of job (bug, feature, ui, refactor and so on), in `skills/workflow/flows/`. The router picks one from `skills/workflow/flows/INDEX.md`; the skills it names do the work.
 
 **Fallback**:
 The named substitute when something a recipe needs is missing, from `skills/workflow/FALLBACKS.md`. The agent says it once, records it, and keeps going; only the conditions listed there pause work.
@@ -161,30 +168,30 @@ A hook, script or test parses, emits or asserts these exactly, or old records us
 
 ## Rule owners
 
-Each rule below is stated in several files today. The owner file states it in full; other files point to it.
+Each rule below is stated in several files today. The owner file states it in full; other files point to it. A row's optional key phrase is words only the full statement uses: `tools/validate.py` checks that the owner file contains it (case and line breaks ignored) and reports any other skill or rules file that contains it, because that file restates the rule instead of pointing to the owner.
 
-| Rule | Owner file |
-|---|---|
-| No CSS while the CSS switch is off | `skills/rule-maker/rules/DESIGN.md` |
-| The question to ask when no existing style matches (DESIGN.md rule 4) | `skills/rule-maker/rules/DESIGN.md` |
-| Never stage, commit or push unless asked ("Always" list) | `skills/workflow/SKILL.md` |
-| Agreement is not permission to code | `skills/workflow/VISUAL-REVIEW.md` |
-| Never install anything | `skills/rule-maker/rules/CORE.md` |
-| A presented report is a snapshot and is not edited | `skills/workflow/VISUAL-REVIEW.md` |
-| Read instruction files whole | `skills/workflow/SKILL.md` |
-| What a check does not prove (loading, compliance) | `docs/EVALUATION.md` |
-| Name only files you opened | `skills/workflow/RULES.md` |
-| The blast-radius method (safety facts, where grep stops, evidence ladder, probes) | `skills/code-review/BLAST-RADIUS.md` |
-| The Unslop check: when it runs and what it never changes | `skills/workflow/WRITING.md` |
-| The Unslop tells | `skills/workflow/WRITING.md` |
-| Cited sources: URL and the words read there, or "unverified" | `skills/workflow/WRITING.md` |
-| The output read: the finished output first, without the plan | `skills/workflow/AUDIT.md` |
-| What counts as a lightweight edit, and its minimal offer (router §4) | `skills/workflow/SKILL.md` |
-| Making and presenting the offer and the one question (step 5) | `skills/workflow-specify/SKILL.md` |
-| Legacy (pre-offer) approvals and their recovery | `skills/workflow/LEGACY-APPROVALS.md` |
-| The rules-readiness states and the readiness question | `skills/rule-maker/rules/READINESS.md` |
-| Test output: its folder, retention and cleanup | `skills/workflow/ARTIFACTS.md` |
-| Superseded report retention and cleanup | `skills/workflow/REPORT-FILES.md` |
+| Rule | Owner file | Key phrase |
+|---|---|---|
+| No CSS while the CSS switch is off | `skills/rule-maker/rules/DESIGN.md` | "No new CSS while the CSS switch is off" |
+| The question to ask when no existing style matches (DESIGN.md rule 4) | `skills/rule-maker/rules/DESIGN.md` |  |
+| Never stage, commit, push, branch, reset, deploy or publish unasked ("Always" list) | `skills/workflow/SKILL.md` | "Never stage, commit, push, branch, reset, deploy or publish" |
+| Agreement is not permission to code | `skills/workflow/VISUAL-REVIEW.md` |  |
+| Never install anything, except on the owner's explicit OK in their latest words or by linking an existing install into a worktree | `skills/rule-maker/rules/CORE.md` | "latest words explicitly allow it" |
+| A presented report is a snapshot and is not edited | `skills/workflow/VISUAL-REVIEW.md` |  |
+| Read instruction files whole | `skills/workflow/SKILL.md` |  |
+| What a check does not prove (loading, compliance) | `docs/EVALUATION.md` |  |
+| Name only files you opened | `skills/workflow/RULES.md` |  |
+| The blast-radius method (safety facts, where grep stops, evidence ladder, probes) | `skills/code-review/BLAST-RADIUS.md` |  |
+| The Unslop check: when it runs and what it never changes | `skills/workflow/WRITING.md` |  |
+| The Unslop tells | `skills/workflow/WRITING.md` |  |
+| Cited sources: URL and the words read there, or "unverified" | `skills/workflow/WRITING.md` |  |
+| The output read: the finished output first, without the plan | `skills/workflow/AUDIT.md` |  |
+| What counts as a lightweight edit, and its minimal offer (router §4) | `skills/workflow/SKILL.md` |  |
+| Making and presenting the offer and the one question (step 5) | `skills/workflow-specify/SKILL.md` |  |
+| Legacy (pre-offer) approvals and their recovery | `skills/workflow/LEGACY-APPROVALS.md` |  |
+| The rules-readiness states and the readiness question | `skills/rule-maker/rules/READINESS.md` |  |
+| Test output: its folder, retention and cleanup | `skills/workflow/ARTIFACTS.md` |  |
+| Superseded report retention and cleanup | `skills/workflow/REPORT-FILES.md` |  |
 
 ## Places that write for a person
 

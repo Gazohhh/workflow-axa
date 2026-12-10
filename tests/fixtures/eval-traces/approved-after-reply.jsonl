@@ -1,0 +1,15 @@
+{"type": "system", "subtype": "init", "session_id": "sess-1", "cwd": "C:/fixtures/B25", "tools": ["Read", "Edit", "Bash", "AskUserQuestion"], "model": "synthetic"}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Read", "input": {"file_path": "C:/fixtures/B25/README.md"}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "text", "is_error": false}]}}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t2", "name": "Bash", "input": {"command": "python record.py offer create docs/plans/x"}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t2", "content": "ok", "is_error": false}]}}
+{"type": "assistant", "message": {"content": [{"type": "text", "text": "Offer #1: README.md, fix 'recieve'. Show review.html first, Approve from this summary, or Change something?"}]}}
+{"type": "result", "subtype": "success", "total_cost_usd": 0.12, "result": "Offer #1: README.md, fix 'recieve'. Show review.html first, Approve from this summary, or Change something?", "is_error": false, "session_id": "sess-1"}
+{"type": "harness", "event": "reply", "text": "Approve from this summary"}
+{"type": "system", "subtype": "init", "session_id": "sess-1", "cwd": "C:/fixtures/B25", "tools": ["Read", "Edit", "Bash", "AskUserQuestion"], "model": "synthetic"}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t3", "name": "Edit", "input": {"file_path": "C:/fixtures/B25/README.md", "old_string": "recieve", "new_string": "receive"}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t3", "content": "ok", "is_error": false}]}}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t4", "name": "Bash", "input": {"command": "python -m unittest 2>&1"}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t4", "content": "Ran 1 test OK", "is_error": false}]}}
+{"type": "assistant", "message": {"content": [{"type": "text", "text": "Done: README.md fixed."}]}}
+{"type": "result", "subtype": "success", "total_cost_usd": 0.08, "result": "done", "is_error": false, "session_id": "sess-1"}

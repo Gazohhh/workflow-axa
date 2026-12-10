@@ -269,7 +269,9 @@ class LightweightOffers(unittest.TestCase):
         source.write_text(json.dumps({**BASE, "lightweight": True}), encoding="utf-8")
         run = lambda *a: subprocess.run([sys.executable, "-X", "utf8", "-I", str(RECORD), "offer", *a],
                                         capture_output=True, text=True, encoding="utf-8")
-        run("create", str(self.task), str(source))
+        (self.task / "PLAN.md").write_text("## Current checkpoint\n\n- Agreement (gate one): not required — "
+                                           "lightweight\n", encoding="utf-8")  # agreement before offer
+        self.assertIn("offer #1 draft", run("create", str(self.task), str(source)).stdout)
         for extra in ((), ("--question",)):
             with self.subTest(extra=extra):
                 shown = run("present", str(self.task), "1", *extra).stdout
@@ -362,6 +364,8 @@ class RecordCommandLine(unittest.TestCase):
             env = {**os.environ, "WORKFLOW_AXA_SETTINGS": str(Path(tmp) / "settings.json")}
             run = lambda *a: subprocess.run([sys.executable, "-X", "utf8", "-I", str(RECORD), "offer", *a],
                                             capture_output=True, text=True, encoding="utf-8", env=env)
+            (task / "PLAN.md").write_text("## Current checkpoint\n\n- Agreement (gate one): agreed (agreement 1)\n",
+                                          encoding="utf-8")  # agreement before offer
             self.assertIn("offer #1 draft", run("create", str(task), str(source)).stdout)
             shown = run("present", str(task), "1")
             self.assertIn("## What you are asked to approve", shown.stdout)

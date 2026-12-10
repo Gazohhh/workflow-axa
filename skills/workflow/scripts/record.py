@@ -26,7 +26,8 @@ original text (compare with LF line breaks) and no two finds overlap. Prints wha
 Safe writes: the new text goes to a temp file in the same folder, is flushed to disk and then replaces the record in
 one step, so a crash leaves the old or the new file, never a cut-off one. A lock file (<name>.lock, holding a unique
 token) is held from the read to the replace; a second writer is refused while it exists. A lock older than 5 minutes
-is taken over by renaming it aside, and a writer deletes the lock only while it still holds its own token. If the
+is taken over by renaming it aside, and a writer deletes the lock only while it still holds its own token (task_lock.py,
+shared with completion_check.py; a Windows sharing violation while a rival reads the lock is retried). If the
 file changed since it was read (another tool or an editor), the write is refused and the file is left alone. Not
 caught: a change by a tool that ignores the lock, made in the tiny window after the final check and before the
 replace; that change is overwritten. A symbolic link is resolved first, so its target is edited and the link stays.
@@ -41,16 +42,17 @@ import json
 import os
 import pathlib
 import re
-import secrets
 import stat
 import sys
 import tempfile
-import time
 from typing import NamedTuple
 
 _ticket_spec = importlib.util.spec_from_file_location('workflow_ticket_records', pathlib.Path(__file__).with_name('ticket_records.py'))
 tickets = importlib.util.module_from_spec(_ticket_spec)
 _ticket_spec.loader.exec_module(tickets)
+_lock_spec = importlib.util.spec_from_file_location('workflow_task_lock', pathlib.Path(__file__).with_name('task_lock.py'))
+task_lock = importlib.util.module_from_spec(_lock_spec)
+_lock_spec.loader.exec_module(task_lock)
 
 BOM = b'\xef\xbb\xbf'
 LOCK_STALE_SECONDS = 300
@@ -110,56 +112,28 @@ def render(record: Record, lines: list[str]) -> bytes:
 def locked(path: pathlib.Path):
     """Hold <name>.lock, created exclusively, from the read to the replace. Take over one older than 5 minutes."""
     lock = path.with_name(path.name + '.lock')
-    token = f'pid {os.getpid()} {secrets.token_hex(8)}\n'.encode()
     busy = f'{path} is being changed by another writer ({lock.name}); retry when it is done'
-    for attempt in (1, 2):
-        try:
-            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_BINARY', 0))
-            break
-        except FileExistsError:
-            try:
-                seen, age = lock.read_bytes(), time.time() - lock.stat().st_mtime
-            except FileNotFoundError:
-                continue  # released meanwhile
-            if attempt == 2 or age < LOCK_STALE_SECONDS:
-                raise Blocked(f'{path} is being changed by another writer ({lock.name}, {age:.0f}s old); '
-                              'retry when it is done') from None
-            take_over_stale(lock, seen, token, busy)
-            leftovers = sorted(p.name for p in path.parent.glob(f'.{path.name}.*.tmp'))
-            print(f'taking over stale lock {lock.name} ({age:.0f}s old; its writer probably crashed)'
-                  + (f'; leftover temp files you may delete: {", ".join(leftovers)}' if leftovers else ''))
-    else:
-        raise Blocked(busy)
+
+    def announce(age: float) -> None:
+        leftovers = sorted(p.name for p in path.parent.glob(f'.{path.name}.*.tmp'))
+        print(f'taking over stale lock {lock.name} ({age:.0f}s old; its writer probably crashed)'
+              + (f'; leftover temp files you may delete: {", ".join(leftovers)}' if leftovers else ''))
+
+    token = task_lock.new_token()
     try:
-        os.write(fd, token)
-        os.close(fd)
+        task_lock.acquire(lock, token, stale_after=LOCK_STALE_SECONDS, on_takeover=announce)
+    except task_lock.Busy as exc:
+        if exc.age is None:
+            raise Blocked(busy) from None
+        raise Blocked(f'{path} is being changed by another writer ({lock.name}, {exc.age:.0f}s old); '
+                      'retry when it is done') from None
+    try:
         yield
     finally:
-        with contextlib.suppress(OSError):
-            if lock.read_bytes() == token:  # never delete a lock another writer took over
-                lock.unlink()
-
-
-def take_over_stale(lock: pathlib.Path, seen: bytes, token: bytes, busy: str) -> None:
-    """Move a stale lock aside in one step (a rename), then check that it was the stale one we inspected."""
-    aside = lock.with_name(f'{lock.name}.stale-{token.split()[-1].decode()}')
-    try:
-        os.rename(lock, aside)
-    except FileNotFoundError:
-        return  # someone released or moved it; just try to create ours
-    if aside.read_bytes() == seen:
-        aside.unlink(missing_ok=True)
-        return
-    # A rival replaced the stale lock after our check: we moved a live lock. Put it back and give way.
-    try:
-        os.link(aside, lock)  # exclusive: never overwrites a newer lock
-    except FileExistsError:
-        pass
-    except OSError:  # no hard links on this file system
-        with contextlib.suppress(OSError):
-            os.rename(aside, lock)
-    aside.unlink(missing_ok=True)
-    raise Blocked(busy)
+        if not task_lock.release(lock, token) and lock.exists():
+            with contextlib.suppress(OSError):
+                if lock.read_bytes() == token:  # ours, but the system kept refusing to delete it
+                    print(f'NOTE: could not remove {lock.name}; delete it if no writer is running')
 
 
 def write_safely(path: pathlib.Path, data: bytes, digest: str | None = None) -> None:

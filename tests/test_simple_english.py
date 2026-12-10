@@ -8,6 +8,8 @@ import re
 from pathlib import Path
 import unittest
 
+from live_results import assert_result
+
 ROOT = Path(__file__).resolve().parents[1]
 TEXT = ROOT / "skills/workflow/SIMPLE-ENGLISH.md"
 WRITING = ROOT / "skills/workflow/WRITING.md"
@@ -180,7 +182,8 @@ class SimpleEnglishTests(unittest.TestCase):
     def test_unslop_has_an_observed_run_case(self):
         cases = json.loads((ROOT / "tests/behavioral/cases.json").read_text(encoding="utf-8"))["cases"]
         case = next(c for c in cases if c["id"] == "B30")
-        self.assertEqual((case["mode"], case["result"]), ("live-host", "NOT_RUN"))
+        self.assertEqual(case["mode"], "live-host")
+        assert_result(self, case)  # NOT_RUN until observed; a recorded result needs its candidate and evidence
         expect = " ".join(case["expect"])
         for part in ("'may' stays", "`export --dry-run` stays unchanged", "'vector' stays",
                      "\"Export failed: 3 rows rejected\" stays unchanged"):

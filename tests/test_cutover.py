@@ -175,10 +175,15 @@ class OfferModelText(unittest.TestCase):
 
 
 class ReleaseNotes(unittest.TestCase):
-    """T25: the redesign's CHANGELOG entry (2.9.0-rc.1) names what it removed and added, and those facts hold."""
+    """T25: the redesign's CHANGELOG entry names what it removed and added, and those facts hold.
+
+    REDESIGN_RELEASE is a historical fact, not the current version: the release whose entry records removing the
+    three hooks and adding the three user commands. It never follows plugin.json."""
+
+    REDESIGN_RELEASE = "2.9.0-rc.1"
 
     def redesign_entry(self) -> str:
-        version = "2.9.0-rc.1"
+        version = self.REDESIGN_RELEASE
         text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
         start = text.index(f"\n## {version} — ")
         end = text.find("\n## ", start + 1)

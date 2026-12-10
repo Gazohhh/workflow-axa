@@ -1,0 +1,82 @@
+# Developer tool settings only: ruff, mypy and mutmut. There is no [project] or [build-system] table on purpose.
+# The package stays stdlib-only, nothing here is installed, and tools/build_release.py builds the release ZIP from
+# its own include list, which leaves this file, tests/ and tools/ out. CI installs the pinned tools itself.
+
+[tool.ruff]
+target-version = "py310"  # the oldest Python the package supports
+line-length = 120  # the usual width here; long lines are not checked (E501 is not selected)
+extend-exclude = ["docs/archive", "docs/plans", "tests/fixtures", "tests/evidence"]
+
+[tool.ruff.lint]
+# High-value rules only, chosen to pass on the tree as of 2.15.0:
+#   E9  syntax and IO errors           E711-E714, E721, E722  comparisons to None/True, `not x in`, type(), bare except
+#   F   pyflakes: undefined names, unused imports and variables, redefinitions, broken format strings
+#   B   a bugbear subset: mutable defaults (B006), return/break in finally (B012), pointless comparison (B015),
+#       raise of a literal (B016), except with an empty tuple (B029), duplicate except types (B025, B014),
+#       duplicate set items (B033), loop variable overwritten by its iterable (B020)
+#   PLE pylint errors
+#   C901 complexity, capped generously (below)
+select = ["E9", "E711", "E712", "E713", "E714", "E721", "E722", "F", "B006", "B012", "B014", "B015", "B016",
+          "B020", "B025", "B029", "B033", "PLE", "C901"]
+
+[tool.ruff.lint.mccabe]
+# A ratchet, not a target: the most complex function today (screen_flow.validate, then phase_gate.shell_writes) sits
+# a little below this. Lower the number whenever a refactor brings the maximum down; never raise it.
+max-complexity = 150
+
+[tool.ruff.lint.per-file-ignores]
+# Existing findings, listed so the check passes now. Each line is a ratchet: delete it once its file is cleaned.
+"skills/rule-maker/scripts/audit_installation.py" = ["F401"]
+"skills/rule-maker/scripts/version_facts.py" = ["F401"]
+"skills/ui-design/scripts/check_design_kit.py" = ["F401"]
+"tests/test_design_drift.py" = ["F401"]
+"tests/test_docs_consistency.py" = ["F401"]
+"tests/test_rc3_reliability.py" = ["F401"]
+"tests/test_record_context.py" = ["F401"]
+"tests/test_release.py" = ["F401"]
+"tests/test_retro_bare_skin_fixes.py" = ["F401"]
+"tests/test_screen_flow.py" = ["F401"]
+"tests/test_stop_and_baseline.py" = ["F401"]
+"tests/test_strict_kit.py" = ["F401"]
+"tests/test_visual_regression.py" = ["F401"]
+"hooks/approval.py" = ["F841"]
+"tools/visual_regression.py" = ["F841"]
+
+[tool.mypy]
+python_version = "3.10"
+# The scripts are loose files, not packages: each is checked as a top-level module named after its file.
+files = ["hooks", "skills/*/scripts", "tools"]
+exclude = ["/__pycache__/"]
+mypy_path = "hooks"  # the hooks import their shared library as `lib` (hooks/lib/)
+ignore_missing_imports = true  # optional imports (Playwright, Pillow) are not installed in CI
+warn_unused_configs = true
+warn_redundant_casts = true
+show_error_codes = true
+# Non-blocking in CI as a whole. hooks/ has no __init__.py, so hooks/lib/ is checked as the package `lib` (the name the
+# hooks import it by). Since 2.16 that package is strict: every def fully annotated (tests/test_hook_library.py checks
+# the same rule offline, without mypy). Add more modules here once they are annotated, e.g. "approval", "phase_gate".
+[[tool.mypy.overrides]]
+module = ["lib", "lib.*"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_any_generics = true
+warn_return_any = true
+
+[tool.mutmut]
+# mutmut 2.x (pinned 2.5.1: 3.x needs pytest, which this package does not use). mutmut changes the files IN PLACE
+# while it runs: run it only in a disposable checkout or in CI, never in a checkout whose hooks a live session loads.
+# The functions worth the cost, the parsers and coverage checks every approval decision rests on:
+#   hooks/lib/shell.py       lex, segments, shell_writes (in hooks/phase_gate.py before 2.16)
+#   hooks/approval.py        read_only_command, offer_covers, names_operation, fold
+#   skills/workflow/scripts/offers.py            _covers
+#   skills/workflow/scripts/record.py            locked
+#   skills/workflow-deliver/scripts/completion_check.py
+# mutmut 2.x mutates whole files; read `mutmut results` for survivors inside those functions. The runner runs only
+# the related test modules, in parallel; one mutant still takes minutes (test_approval_hook alone is the longest
+# module). Narrow it per run with --paths-to-mutate and --runner, e.g. for record.py:
+#   mutmut run --paths-to-mutate skills/workflow/scripts/record.py
+#     --runner "python -X utf8 tools/run_shards.py --quiet test_record test_record_safety test_record_context"
+paths_to_mutate = "hooks/lib/shell.py,hooks/phase_gate.py,hooks/approval.py,skills/workflow/scripts/offers.py,skills/workflow/scripts/record.py,skills/workflow-deliver/scripts/completion_check.py"
+tests_dir = "tests/"
+runner = "python -X utf8 tools/run_shards.py --quiet test_phase_gate_hook test_gate_regressions test_approval_hook test_offers test_record test_record_safety test_completion_check"

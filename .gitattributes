@@ -17,3 +17,6 @@ skills/** text eol=lf
 *.woff2 -text
 *.ttf -text
 *.otf -text
+
+# Git hook scripts run under sh, which a CRLF checkout (core.autocrlf true) breaks.
+tools/git-hooks/* text eol=lf

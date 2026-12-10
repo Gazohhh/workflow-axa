@@ -10,6 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))
 from test_new_skills import pointer_targets  # noqa: E402
+from live_results import assert_result  # noqa: E402
 
 AUDIT, WRITING = "skills/workflow/AUDIT.md", "skills/workflow/WRITING.md"
 
@@ -121,7 +122,8 @@ class ObservedRuns(unittest.TestCase):
         cases = {c["id"]: c for c in json.loads(text("tests/behavioral/cases.json"))["cases"]}
         for identifier in ("B31", "B32"):
             with self.subTest(case=identifier):
-                self.assertEqual(("live-host", "NOT_RUN"), (cases[identifier]["mode"], cases[identifier]["result"]))
+                self.assertEqual(cases[identifier]["mode"], "live-host")
+                assert_result(self, cases[identifier])
 
 
 if __name__ == "__main__":

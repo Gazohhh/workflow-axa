@@ -36,5 +36,5 @@ When the shape of that interface is itself in question (how deep the module is, 
 - **Red before green.** Write the failing test first, then only enough code to pass it. Don't anticipate future tests or add speculative features.
 - **One slice at a time.** One seam, one test, one minimal implementation per cycle.
 - **Refactor after green.** The loop is red → green → small behavior-preserving refactor → green. Review larger design or architecture changes separately (`../code-review/SKILL.md`); code review is not the first chance to tidy a new implementation.
-- **Report only what ran.** Missing test infrastructure is a blocker: never install a runner, weaken a test, or report a red/green cycle that didn't happen. Docs or config tickets check their stated contract instead.
+- **Report only what ran.** Missing test infrastructure is a blocker: never weaken a test or report a red/green cycle that didn't happen. Installing a runner follows "Never install anything" in `../rule-maker/rules/CORE.md`. Docs or config tickets check their stated contract instead.
 

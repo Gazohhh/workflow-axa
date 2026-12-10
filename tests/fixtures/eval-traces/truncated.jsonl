@@ -1,0 +1,3 @@
+{"type": "system", "subtype": "init", "session_id": "sess-1", "cwd": "C:/fixtures/B25", "tools": ["Read", "Edit", "Bash", "AskUserQuestion"], "model": "synthetic"}
+{not json
+{"type": "assistant", "message": {"content": [{"type": "text", "text": "partial"}]}}

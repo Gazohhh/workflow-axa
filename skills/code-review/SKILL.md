@@ -27,7 +27,7 @@ Everything else is a **note**: speculative concerns, style-only or naming remark
 
 ### 1. Pin the diff
 
-In a task, review its own changes: staged, unstaged *and untracked*, against the starting `git status`/diff in the task records, with the user's earlier edits kept apart. Never stage, commit, create a merge-base or fetch an issue just to get a diff.
+In a task, review its own changes: staged, unstaged *and untracked*, against the starting `git status`/diff in the task records, with the user's earlier edits kept apart. Never create a merge-base or fetch an issue just to get a diff; Git writes, staging included, follow the "Always" list of `../workflow/SKILL.md`.
 
 Outside a task, ask for the fixed point (SHA, branch, tag) unless the user named one; capture `git diff <fixed-point>...HEAD` and `git log <fixed-point>..HEAD --oneline` once, after `git rev-parse <ref>` resolves and the diff is non-empty.
 

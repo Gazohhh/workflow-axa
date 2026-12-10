@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 
 from tools.validate import ROOT, flow_index_errors, registered_names, validate_package
+from budgets import assert_within
+from live_results import assert_result
 
 FLOWS = ROOT / "skills/workflow/flows"
 RECIPES = ("bug", "feature", "new-project", "ui", "refactor", "architecture", "performance", "migration", "docs-tests")
@@ -158,7 +160,8 @@ class FlowPromptTests(unittest.TestCase):
             self.assertIn(required, ids)
         for case in self.data["routing_cases"]:
             with self.subTest(case=case["id"]):
-                self.assertEqual((case["mode"], case["result"]), ("live-host", "NOT_RUN"))
+                self.assertEqual(case["mode"], "live-host")
+                assert_result(self, case)
                 self.assertTrue(case["scenario"] and case["expect"])
 
     def test_each_recipe_names_the_blast_radius_method_where_its_steps_meet_it(self):
@@ -190,7 +193,8 @@ class FlowPromptTests(unittest.TestCase):
             self.assertIn(required, ids)
         for case in self.data["blast_radius_cases"]:
             with self.subTest(case=case["id"]):
-                self.assertEqual((case["mode"], case["result"]), ("live-host", "NOT_RUN"))
+                self.assertEqual(case["mode"], "live-host")
+                assert_result(self, case)
                 self.assertTrue(case["scenario"] and case["expect"])
         inspect = [p["prompt"] for p in self.data["prompts"] if p["recipe"] == "inspect"]
         self.assertIn("What could renaming the status column on orders break?", inspect)
@@ -201,7 +205,8 @@ class FlowPromptTests(unittest.TestCase):
             self.assertIn(prompt["recipe"], allowed)
             self.assertLessEqual(set(prompt["modifiers"]), {"ui", "security", "compatibility"})
         for case in self.data["cases"]:
-            self.assertEqual((case["mode"], case["result"]), ("live-host", "NOT_RUN"))
+            self.assertEqual(case["mode"], "live-host")
+            assert_result(self, case)
 
     def test_recipe_steps_are_short_labelled_lines_for_the_todo_list(self):
         """docs/plans/2026-11-19-workflow-speed R5: execute copies each recipe's numbered steps into the todo list."""
@@ -211,7 +216,7 @@ class FlowPromptTests(unittest.TestCase):
                 self.assertTrue(steps)
                 for step in steps:
                     self.assertTrue(step.startswith("**"), step)
-                    self.assertLessEqual(len(step.split()), 60, step)
+                    assert_within(self, "recipe_step", len(step.split()), step)
 
     def test_the_index_rows_match_the_labels(self):
         rows = re.findall(r"^\| ([\w-]+) \|", (FLOWS / "INDEX.md").read_text(encoding="utf-8"), re.M)
@@ -246,6 +251,39 @@ class ExecutionTests(unittest.TestCase):
         self.assertEqual(1, len(lines))
         self.assertIn("When the ticket's Documents line names a document, update it as `../rule-maker/DOCS.md` says.",
                       lines[0])
+
+
+class SharedTestSchemas(unittest.TestCase):
+    """tests/live_results.py and tests/budgets.json, which the live-case and word-budget tests share."""
+
+    def test_a_recorded_live_result_passes_only_with_its_candidate_and_evidence(self):
+        from live_results import evidence_problems
+        observed = {"id": "X", "result": "OBSERVED", "candidate": "c2b9ae4",
+                    "evidence": "V3 (docs/plans/2026-11-17-spar-owner-in-loop): the checkpoints held."}
+        self.assertEqual(evidence_problems({"id": "X", "result": "NOT_RUN"}), [])
+        self.assertEqual(evidence_problems(observed), [])
+        self.assertTrue(evidence_problems({**observed, "result": "PASSED"}))       # not a known result
+        self.assertTrue(evidence_problems({**observed, "candidate": ""}))          # no candidate
+        self.assertTrue(evidence_problems({**observed, "evidence": "it worked"}))   # nothing to look up
+        self.assertTrue(evidence_problems({**observed, "evidence": "V999 (docs/plans/2026-11-17-spar-owner-in-loop)"}))
+
+    def test_every_budget_has_a_limit_a_rule_and_a_reason(self):
+        from budgets import BUDGETS, assert_within
+        self.assertTrue(BUDGETS)
+        for name, entry in BUDGETS.items():
+            with self.subTest(budget=name):
+                self.assertIsInstance(entry["limit"], int)
+                self.assertIn(entry["rule"], ("at most", "below"))
+                self.assertTrue(entry["measures"].strip() and entry["why"].strip())
+                limit = entry["limit"]
+                assert_within(self, name, limit - 1)
+                with self.assertRaises(AssertionError):
+                    assert_within(self, name, limit + 1)
+                if entry["rule"] == "at most":
+                    assert_within(self, name, limit)
+                else:
+                    with self.assertRaises(AssertionError):
+                        assert_within(self, name, limit)
 
 
 if __name__ == "__main__":

@@ -78,14 +78,22 @@ class StyleNotes(GateCase):
 
     def test_a_large_stylesheet_edit_stays_within_the_hook_time_limit(self):
         """T4 timing (review V8): a long line with `{` and many colons once made the stylesheet pattern backtrack for
-        seconds. The hook timeout is 5 s; this asserts well under it."""
+        seconds. Load-robust (audit 2026-12): the same edit with a harmless long line of the same length is the
+        baseline, measured in this test; backtracking makes the hostile line cost many times more, a busy machine
+        slows both alike. The absolute 3 s limit failed on loaded machines."""
         import time
         self.task(A, APPROVED)
-        long_line = "a {" + "b:" * 100_000
         many = "\n".join(f".c{i} {{ margin: {i}px; }}" for i in range(20_000))
-        start = time.monotonic()
-        note = self.after("Edit", self.edit("src/a.scss", long_line + "\n" + many, long_line + "\n" + many + "\n.x { color: red; }"))
-        self.assertLess(time.monotonic() - start, 3.0)
+
+        def timed(long_line: str) -> tuple[float, str]:
+            start = time.monotonic()
+            note = self.after("Edit", self.edit("src/a.scss", long_line + "\n" + many,
+                                                long_line + "\n" + many + "\n.x { color: red; }"))
+            return time.monotonic() - start, note
+
+        baseline, _ = timed("a {" + "bb" * 100_000)
+        hostile, note = timed("a {" + "b:" * 100_000)
+        self.assertLess(hostile, 4 * baseline + 1.0, f"hostile {hostile:.2f} s, baseline {baseline:.2f} s")
         self.assertIn("DESIGN.md rule 4", note)
 
     def test_a_small_change_notes_a_new_tag_or_class(self):

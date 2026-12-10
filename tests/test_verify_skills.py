@@ -18,6 +18,12 @@ def read(path: Path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+def verify_text() -> str:
+    """verify-app's rules for the generated skill: SKILL.md plus SECTIONS.md, which holds the full Launch, Doctor
+    and Evidence rules moved out of SKILL.md to keep it under the 2200-word ceiling."""
+    return read(VERIFY / "SKILL.md") + "\n" + read(VERIFY / "SECTIONS.md")
+
+
 def frontmatter(text: str) -> str:
     return text.split("---", 2)[1]
 
@@ -77,19 +83,19 @@ class ReproduceBugOrder(unittest.TestCase):
         self.assertIn("shows neither end state", read(REPRODUCE / "FIX-CHECK.md"))
 
     def test_setup_proves_the_driver_attaches_and_the_video_is_saved(self):
-        self.assertIn("And prove the driver", read(VERIFY / "SKILL.md"))
+        self.assertIn("And prove the driver", verify_text())
         readme = read(VERIFY / "guard" / "README.md")
         self.assertIn("`drive.mjs <run> attach` and `drive.mjs <run> snapshot`", readme)
         self.assertIn("the session's video is in the run folder's `output/`", readme)
         self.assertIn("which proves the attached browser is the guarded one", readme)
-        self.assertIn("a navigation to another host made from the attached driver fails", read(VERIFY / "SKILL.md"))
+        self.assertIn("a navigation to another host made from the attached driver fails", verify_text())
         self.assertIn("`drive.mjs <run> goto https://example.org/verify-guard-probe`", readme)
         self.assertIn("Content-Security-Policy cannot stop the probe", readme)
         self.assertNotIn("eval \"() => fetch(", readme)
         self.assertIn("every dependency manifest and lockfile", read(REPRODUCE / "FIX-CHECK.md"))
         self.assertIn("no installed package is a link into the repository itself", read(REPRODUCE / "FIX-CHECK.md"))
         self.assertIn("the machine settings file (`localFile`) and the artifacts folder are each ignored", readme)
-        self.assertIn("the guard's own settings check passes (`node <skill>/run.mjs --list` from the repository root with a new `VERIFY_RUN` and `VERIFY_JOURNEYS=<skill>/journeys`", read(VERIFY / "SKILL.md"))
+        self.assertIn("the guard's own settings check passes (`node <skill>/run.mjs --list` from the repository root with a new `VERIFY_RUN` and `VERIFY_JOURNEYS=<skill>/journeys`", verify_text())
         self.assertIn("outside its `node_modules` (links that stay inside `node_modules`, such as `.bin`, are normal)", read(REPRODUCE / "FIX-CHECK.md"))
         self.assertIn("Run every verify command (Doctor, journeys, the driver) from the developer's checkout root", read(REPRODUCE / "FIX-CHECK.md"))
 
@@ -100,31 +106,31 @@ class ReproduceBugOrder(unittest.TestCase):
         self.assertIn("never `npx playwright test` directly", readme)
         self.assertNotRegex(readme.replace("never `npx playwright test` directly", ""), r"npx playwright test")
         self.assertIn("must print only loopback addresses", readme)
-        self.assertIn("a pinned backend name resolves only to this machine", read(VERIFY / "SKILL.md"))
+        self.assertIn("a pinned backend name resolves only to this machine", verify_text())
         self.assertIn("inside its container or virtual machine when it runs in one", readme)
         self.assertIn("run `node <skill>/run.mjs --list` with `VERIFY_SETTINGS` on the copy", readme)
-        self.assertIn("never a command or setting that opens a browser", read(VERIFY / "SKILL.md"))
-        self.assertIn("It starts the dev server with no outbound proxy", read(VERIFY / "SKILL.md"))
-        self.assertIn("`NODE_USE_ENV_PROXY`", read(VERIFY / "SKILL.md"))
-        self.assertIn("names a blocked production host (search them for each blocked host;", read(VERIFY / "SKILL.md"))
+        self.assertIn("never a command or setting that opens a browser", verify_text())
+        self.assertIn("It starts the dev server with no outbound proxy", verify_text())
+        self.assertIn("`NODE_USE_ENV_PROXY`", verify_text())
+        self.assertIn("names a blocked production host (search them for each blocked host;", verify_text())
         self.assertIn("the guard never sees it", read(VERIFY / "guard" / "README.md"))
         self.assertIn("except a name the owner points at this machine and pins", read(VERIFY / "guard" / "README.md"))
         self.assertIn("which the guard accepts only with a pin", read(VERIFY / "guard" / "README.md"))
         self.assertIn("add it there in the copy only", read(VERIFY / "guard" / "README.md"))
         self.assertIn("so its login is not hidden from the run's output or files", read(VERIFY / "guard" / "README.md"))
-        self.assertIn("The run does not hide this login from its output or files", read(VERIFY / "SKILL.md"))
-        self.assertIn("`git check-ignore -q` succeeds for the login file, the machine settings file (`localFile`) and the artifacts folder (checked as", read(VERIFY / "SKILL.md"))
+        self.assertIn("The run does not hide this login from its output or files", verify_text())
+        self.assertIn("`git check-ignore -q` succeeds for the login file, the machine settings file (`localFile`) and the artifacts folder (checked as", verify_text())
         self.assertNotIn("locator.evaluate", read(VERIFY / "guard" / "README.md"))
         self.assertIn("a capture or log that shows it is fine", read(VERIFY / "guard" / "README.md"))
-        self.assertIn("its e-mail must be a throwaway alias that belongs to no person", read(VERIFY / "SKILL.md"))
-        self.assertIn("until they do, stop here", read(VERIFY / "SKILL.md"))
-        self.assertIn("may name a host listed as a `rewrite` source", read(VERIFY / "SKILL.md"))
+        self.assertIn("its e-mail must be a throwaway alias that belongs to no person", verify_text())
+        self.assertIn("until they do, stop here", verify_text())
+        self.assertIn("may name a host listed as a `rewrite` source", verify_text())
         self.assertIn("step 5 says (the dependency link removed as a link first, then its ownership check", read(REPRODUCE / "SKILL.md"))
         self.assertIn("shows nothing besides the build output this run made and recorded", read(REPRODUCE / "FIX-CHECK.md"))
         self.assertIn("--untracked-files=all --ignored` shows nothing besides the dependency link", read(REPRODUCE / "FIX-CHECK.md"))
 
     def test_doctor_reads_the_checkout_before_launch_once_per_checkout(self):
-        skill = read(VERIFY / "SKILL.md")
+        skill = verify_text()
         self.assertIn("**Before Launch**, on the checkout about to start", skill)
         self.assertIn("Doctor's first part must have passed on this checkout", skill)
         self.assertIn("server-side rendering", read(VERIFY / "guard" / "README.md"))
@@ -145,7 +151,7 @@ class ReproduceBugOrder(unittest.TestCase):
         self.assertNotIn("<artifacts>/<name>", text)
 
     def test_generated_skills_launch_on_a_free_port_delete_accidental_captures_and_cli_files(self):
-        text = read(VERIFY / "SKILL.md")
+        text = verify_text()
         self.assertIn("and the port must be free: nothing listens on it", text)
         self.assertIn("not an HTTP request", text)
         self.assertIn("every dev server proxy target and every backend address the dev server itself calls", text)
@@ -157,29 +163,29 @@ class ReproduceBugOrder(unittest.TestCase):
         self.assertIn("2. First do step 3's check, before the machine settings file or the login file holds anything", readme)
         self.assertIn("never leaves the guarded Chromium", readme)
         self.assertIn("refusing every other option", readme)
-        self.assertIn("delete that run's whole folder `<artifacts>/<run>/`", read(VERIFY / "SKILL.md"))
+        self.assertIn("delete that run's whole folder `<artifacts>/<run>/`", verify_text())
         self.assertIn("goes to `testInfo.outputPath('<name>.png')`", read(VERIFY / "GUIDE.md"))
         self.assertIn("goes to `testInfo.outputPath('<name>.png')`", read(REPRODUCE / "SKILL.md"))
         self.assertIn("`@playwright/test` is 1.65 or newer", read(VERIFY / "guard" / "README.md"))
-        self.assertIn("the installed `@playwright/test` is 1.65 or newer", read(VERIFY / "SKILL.md"))
+        self.assertIn("the installed `@playwright/test` is 1.65 or newer", verify_text())
         self.assertIn("an uncommitted edit must never be credited to the fix", read(REPRODUCE / "FIX-CHECK.md"))
         self.assertIn("Fix confirmed needs the correct end state on both fix runs", read(REPRODUCE / "FIX-CHECK.md"))
         self.assertIn("the outcome comes only from this file's Report section, never Could not reproduce", read(REPRODUCE / "FIX-CHECK.md"))
-        self.assertIn("on the developer's checkout, where the verify files and evidence live, every time", read(VERIFY / "SKILL.md"))
-        self.assertIn("`Status: ready (setup check passed <date>, <commit>)`", read(VERIFY / "SKILL.md"))
+        self.assertIn("on the developer's checkout, where the verify files and evidence live, every time", verify_text())
+        self.assertIn("`Status: ready (setup check passed <date>, <commit>)`", verify_text())
         self.assertIn("whose SKILL.md says `Status: ready`", read(REPRODUCE / "SKILL.md"))
         self.assertIn("for an origin the path needs (the app's API, a backend, a `rewrite` source, a sign-in provider, a page the path redirects to)", read(REPRODUCE / "SKILL.md"))
         self.assertIn("has a `blocked`, `failed` or `escaped` line", read(REPRODUCE / "SKILL.md"))
         self.assertIn("a run with a `blocked`, `failed` or `escaped` line", read(REPRODUCE / "FIX-CHECK.md"))
         self.assertIn("SKILL.md step 3's `network.log` rule applies to every run on both commits", read(REPRODUCE / "FIX-CHECK.md"))
         self.assertIn("a third-party origin such as analytics, ads or fonts does not matter", read(REPRODUCE / "SKILL.md"))
-        self.assertIn("1. Run Doctor's first part, then start the app with Launch.", read(VERIFY / "SKILL.md"))
-        self.assertIn("and where the local backend runs when it calls that name itself", read(VERIFY / "SKILL.md"))
+        self.assertIn("1. Run Doctor's first part, then start the app with Launch.", verify_text())
+        self.assertIn("and where the local backend runs when it calls that name itself", verify_text())
         self.assertIn("On the developer's checkout, do what step 4 of \"Run an older commit\" does for a worktree: stop the baseline's server", read(REPRODUCE / "FIX-CHECK.md"))
         self.assertIn("or its two runs differed", read(REPRODUCE / "SKILL.md"))
         self.assertIn("follow the same rules in `guardRequests`", readme)
         self.assertIn("Every proof run of this journey, the first included", read(REPRODUCE / "SKILL.md"))
-        self.assertIn("Study by reading only: never run the app, its dev server or its start command in this step", read(VERIFY / "SKILL.md"))
+        self.assertIn("Study by reading only: never run the app, its dev server or its start command in this step", verify_text())
         self.assertIn("sets `VERIFY_JOURNEYS=<artifacts>/journeys/<first run>` explicitly in its own command", read(REPRODUCE / "SKILL.md"))
         self.assertNotIn("showing the test account's personal data", text)
         self.assertIn("checked as `<artifacts>/` with a trailing slash", text)
@@ -191,7 +197,7 @@ class ReproduceBugOrder(unittest.TestCase):
 
 class StepByStep(unittest.TestCase):
     def test_verify_app_drive_has_explore_then_journey(self):
-        text = read(VERIFY / "SKILL.md")
+        text = read(VERIFY / "SKILL.md").split("## 2. Write the verify skill", 1)[1]
         drive = text.split("- **Drive:**", 1)[1].split("\n- **Evidence:**", 1)[0]
         for item in ("one action at a time", "drive.mjs <run> attach", "snapshot", "journey"):
             self.assertIn(item, drive, item)
@@ -306,7 +312,7 @@ def skill_files(folder: Path):
 
 class Ownership(unittest.TestCase):
     def test_layer_one_holds_no_job_words(self):
-        layer_one = [VERIFY / "SKILL.md", VERIFY / "FEATURE-MAP.md", *sorted((VERIFY / "guard").iterdir())]
+        layer_one = [VERIFY / "SKILL.md", VERIFY / "SECTIONS.md", VERIFY / "FEATURE-MAP.md", *sorted((VERIFY / "guard").iterdir())]
         for path in layer_one:
             self.assertIsNone(JOB_WORDS.search(read(path)), path.name)
 
@@ -421,7 +427,7 @@ class Guard(unittest.TestCase):
         self.assertIn("browser: [async ({ browser }, use) => {\n    guardBrowser(browser);", text)
         self.assertIn("}, { scope: 'worker' }],", text)
         self.assertIn("}, { auto: true }],", text)
-        self.assertIn("Every screenshot or file a journey writes itself, the setup check's included", read(VERIFY / "SKILL.md"))
+        self.assertIn("Every screenshot or file a journey writes itself, the setup check's included", verify_text())
         self.assertIn("a journey writes every screenshot or file itself to `testInfo.outputPath('<name>')`", read(VERIFY / "guard" / "README.md"))
         self.assertIn("guardRequests(context.request", text.split("async function guardContext", 1)[1])
 
@@ -432,7 +438,7 @@ class Guard(unittest.TestCase):
         self.assertIn("VERIFY_DEVICE must be desktop or mobile", config)
         self.assertIn("userAgent: mobile ? devices['Pixel 7'].userAgent : undefined", config)
         self.assertIn("devices[device === 'mobile' ? 'Pixel 7' : 'Desktop Chrome'].viewport", config)
-        self.assertIn("in the environment variables of the commands that start it and the local backend", read(VERIFY / "SKILL.md"))
+        self.assertIn("in the environment variables of the commands that start it and the local backend", verify_text())
         skill = read(REPRODUCE / "SKILL.md")
         self.assertIn("set `VERIFY_DEVICE=desktop` or `mobile` and `VERIFY_VIEWPORT=<width>x<height>` on the explore command and on every proof run", skill)
         self.assertNotIn("test.use({ viewport", skill)

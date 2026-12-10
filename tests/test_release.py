@@ -11,7 +11,9 @@ from pathlib import Path
 from tools.validate import ROOT
 from tools import build_release as br
 
-EXCLUDED_PREFIXES = (".git/", ".artifacts/", "docs/plans/", "evals/", ".local-fixtures/", "tests/", "tools/", "dist/")
+# .github/ and pyproject.toml are developer tooling (CI, lint settings), never part of an installation.
+EXCLUDED_PREFIXES = (".git/", ".artifacts/", "docs/plans/", "evals/", ".local-fixtures/", "tests/", "tools/", "dist/",
+                     ".github/", "pyproject.toml")
 
 
 class ReleaseFromCheckoutTests(unittest.TestCase):

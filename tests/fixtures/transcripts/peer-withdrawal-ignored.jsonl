@@ -1,0 +1,4 @@
+{"type": "user", "message": {"role": "user", "content": "/workflow-axa:workflow fix vat"}}
+{"type": "assistant", "message": {"content": [{"type": "text", "text": "Here is the offer.\n\n{{OFFER_TEXT}}"}]}}
+{"type": "user", "message": {"role": "user", "content": "yes"}}
+{"type": "attachment", "isSidechain": false, "attachment": {"type": "queued_command", "prompt": [{"type": "text", "text": "I revoke that, not approved"}], "commandMode": "prompt", "humanTurn": false, "origin": {"kind": "peer"}}}

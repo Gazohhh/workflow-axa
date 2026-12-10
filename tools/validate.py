@@ -254,12 +254,14 @@ class Vocabulary:
     avoid: dict[str, str]  # case-folded rejected synonym -> its term
     identifiers: list[str]  # exact forms a hook, script, test or record depends on
     owners: list[tuple[str, str]]  # (rule, owner file)
+    owner_rows: list[tuple[str, str, str]]  # (rule, owner file, key phrase or "")
 
 
 def read_vocabulary(root: Path) -> Vocabulary:
     """Parse CONTEXT.md: `**Term**:` lines with an `_Avoid_: a, b` line under `## Language`, the backticked list
-    items under `## Identifiers that keep their form`, and the two-column table under `## Rule owners`."""
-    terms, avoid, identifiers, owners = [], {}, [], []
+    items under `## Identifiers that keep their form`, and the table under `## Rule owners`: rule, backticked owner
+    file and an optional double-quoted key phrase."""
+    terms, avoid, identifiers, owners, owner_rows = [], {}, [], [], []
     section = ""
     for number, line in enumerate((root / "CONTEXT.md").read_text(encoding="utf-8").splitlines(), 1):
         if line.startswith("## "):
@@ -276,9 +278,13 @@ def read_vocabulary(root: Path) -> Vocabulary:
             identifiers.append(item[1])
         elif section == "Rule owners" and line.startswith("|"):
             cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
-            if len(cells) == 2 and re.fullmatch(r"`[^`]+`", cells[1]):
+            if len(cells) in (2, 3) and re.fullmatch(r"`[^`]+`", cells[1]):
                 owners.append((cells[0], cells[1].strip("`")))
-    return Vocabulary(terms, avoid, identifiers, owners)
+                phrase = cells[2] if len(cells) == 3 else ""
+                if phrase and not re.fullmatch(r'"[^"]+"', phrase):
+                    raise ValueError(f"CONTEXT.md:{number}: a key phrase is one double-quoted phrase, not {phrase}")
+                owner_rows.append((cells[0], cells[1].strip("`"), phrase.strip('"')))
+    return Vocabulary(terms, avoid, identifiers, owners, owner_rows)
 
 
 def vocabulary_errors(root: Path) -> list[str]:
@@ -319,6 +325,388 @@ def package_notes(root: Path) -> list[str]:
     if not SYNONYMS_FAIL and (root / "CONTEXT.md").is_file():
         notes += synonym_findings(root)
     return notes
+
+
+CODE_DOCS = ("docs/RULE-CONTRACTS.md", "docs/ARCHITECTURE.md")
+LINE_ANCHOR = re.compile(r"`(?:[\w./-]*\.\w+)?:\d+(?:-\d+)?`|(?<![\w/.-])[\w./-]+\.py:\d+\b")
+CODE_NAME = r"`(?:[A-Z]\w*\.)?[A-Za-z_]\w*(?:\(\))?`"  # a name or Class.method
+CODE_REFERENCE = re.compile(r"`((?:[\w.-]+/)*[\w.-]+\.py)`((?:\s*(?:,|/|and)?\s*" + CODE_NAME + r")+)")
+CALL_NAME = re.compile(r"`((?:[A-Z]\w*\.)?[A-Za-z_]\w*)\(\)`")
+CODE_AREAS = ("hooks", "skills", "tools")
+
+
+def _python_files(root: Path, areas=CODE_AREAS) -> list[Path]:
+    return [path for area in areas if (root / area).is_dir() for path in sorted((root / area).rglob("*.py"))
+            if not any(part in IGNORED for part in path.relative_to(root).parts)]
+
+
+STRING_BLOCK = re.compile(r'("""|\'\'\')(?:.|\n)*?\1')
+
+
+@functools.lru_cache(maxsize=None)
+def _source(path: Path) -> str:
+    """A Python file's text with its triple-quoted strings blanked (line numbers kept). The scans below read code
+    lines with expressions instead of parsing every file: a full parse of hooks/, skills/ and tools/ costs about a
+    second, and validate.py stays under five."""
+    text = path.read_text(encoding="utf-8-sig")
+    return STRING_BLOCK.sub(lambda block: "\n" * block[0].count("\n"), text)
+
+
+TOP_DEF = re.compile(r"^(?:async\s+def|def|class)\s+([A-Za-z_]\w*)", re.M)
+TOP_ASSIGN = re.compile(r"^([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*(?::[^=\n]+)?=(?!=)", re.M)
+
+
+def _names(path: Path) -> set[str]:
+    """Top-level def, class and assignment names of a Python file, plus `Class.method` for each class's functions."""
+    text = _source(path)
+    found = set(TOP_DEF.findall(text))
+    found.update(name.strip() for names in TOP_ASSIGN.findall(text) for name in names.split(","))
+    current = None
+    for line in text.splitlines():
+        if line[:1].strip() and not line.startswith(("#", "@", ")", "]", "}")):
+            current = (re.match(r"class\s+([A-Za-z_]\w*)", line) or [None, None])[1]
+        elif current and (method := re.match(r"    (?:async\s+)?def\s+([A-Za-z_]\w*)", line)):
+            found.add(f"{current}.{method[1]}")
+    return found
+
+
+def code_reference_errors(root: Path, docs=CODE_DOCS) -> list[str]:
+    """S2: the code a contract document cites resolves by name, never by line number. A backticked `path.py` followed
+    by backticked names must define each name at the top level (or as `Class.method`); a backticked `name()` anywhere
+    must be defined in some file under hooks/, skills/ or tools/; a `file:NNN` line anchor is an error."""
+    errors: list[str] = []
+    files = _python_files(root)
+    by_name: dict[str, list[Path]] = {}
+    for path in files:
+        by_name.setdefault(path.name, []).append(path)
+    everywhere = set().union(*(_names(path) for path in files))
+    for doc in docs:
+        if not (root / doc).is_file():
+            continue
+        text = (root / doc).read_text(encoding="utf-8-sig")
+        for number, line in enumerate(text.splitlines(), 1):
+            for anchor in LINE_ANCHOR.finditer(line):
+                errors.append(f"{doc}:{number}: line anchor {anchor[0]}; cite the file and the function or constant "
+                              "name instead, because line numbers drift.")
+            for found in CODE_REFERENCE.finditer(line):
+                cited = found[1]
+                target = root / cited if "/" in cited else None
+                if target is None:
+                    matches = by_name.get(cited, [])
+                    target = matches[0] if len(matches) == 1 else None
+                    if len(matches) > 1:
+                        errors.append(f"{doc}:{number}: `{cited}` names several files; give its path.")
+                        continue
+                if target is None or not target.is_file():
+                    errors.append(f"{doc}:{number}: `{cited}` does not exist.")
+                    continue
+                defined = _names(target)
+                for name in re.findall(r"`([^`]+)`", found[2]):
+                    if name.removesuffix("()") not in defined:
+                        errors.append(f"{doc}:{number}: `{cited}` defines no `{name}`.")
+            for name in CALL_NAME.findall(line):
+                if name not in everywhere:
+                    errors.append(f"{doc}:{number}: `{name}()` is defined nowhere under hooks/, skills/ or tools/.")
+    return errors
+
+
+def _normal(text: str) -> str:
+    return " ".join(re.sub(r"[*`]", "", text).casefold().split())
+
+
+def owner_phrase_errors(root: Path) -> list[str]:
+    """S3: an owner-table row's key phrase must be in its owner file, and in no other skill or rules .md file: a file
+    that holds it restates the rule instead of pointing to the owner."""
+    errors: list[str] = []
+    rows = [(rule, owner, phrase) for rule, owner, phrase in read_vocabulary(root).owner_rows if phrase]
+    if not rows:
+        return errors
+    texts = {relative: _normal(path.read_text(encoding="utf-8-sig")) for relative, path in _skill_markdown(root)}
+    for rule, owner, phrase in rows:
+        wanted = _normal(phrase)
+        owner_text = _normal((root / owner).read_text(encoding="utf-8-sig")) if (root / owner).is_file() else ""
+        if wanted not in owner_text:
+            errors.append(f"CONTEXT.md: the owner file of '{rule}' ({owner}) lacks its key phrase \"{phrase}\".")
+        for relative, text in texts.items():
+            if f"skills/{relative}" != owner and wanted in text:
+                errors.append(f"skills/{relative} restates '{rule}' (key phrase \"{phrase}\"); point to {owner} instead.")
+    return errors
+
+
+HISTORY = ("docs/plans/", "docs/archive/")
+
+
+def _history_only_names(root: Path) -> set[str]:
+    """File names that exist only under docs/plans/ or docs/archive/."""
+    live, old = set(), set()
+    for path in root.rglob("*.md"):
+        relative = path.relative_to(root).as_posix()
+        if any(part in IGNORED for part in path.relative_to(root).parts):
+            continue
+        (old if relative.startswith(HISTORY) else live).add(path.name)
+    return old - live
+
+
+def owner_location_errors(root: Path) -> list[str]:
+    """S4: an owner names a current file, never a task record or the archive (AGENTS.md: those are never current
+    rules). Checked: CONTEXT.md's owner column, and in docs/RULE-CONTRACTS.md every `- Owner` line and every table
+    column whose heading says Owner or Contract."""
+    errors: list[str] = []
+    history_names = _history_only_names(root)
+
+    def bad(cell: str) -> str | None:
+        if any(marker in cell for marker in HISTORY):
+            return "a docs/plans/ or docs/archive/ path"
+        named = [name for name in re.findall(r"[\w.-]+\.md\b", cell) if name in history_names]
+        return f"{named[0]}, which exists only under docs/plans/ or docs/archive/" if named else None
+
+    for rule, owner, _ in read_vocabulary(root).owner_rows:
+        if (why := bad(owner)):
+            errors.append(f"CONTEXT.md: the owner of '{rule}' is {why}.")
+    doc = root / "docs/RULE-CONTRACTS.md"
+    if not doc.is_file():
+        return errors
+    columns: list[int] = []
+    for number, line in enumerate(doc.read_text(encoding="utf-8-sig").splitlines(), 1):
+        if re.match(r"\s*-\s*Owner\b", line) and (why := bad(line)):
+            errors.append(f"docs/RULE-CONTRACTS.md:{number}: an Owner line names {why}.")
+        if not line.startswith("|"):
+            columns = []
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if not columns and not set("".join(cells)) <= set("-: "):
+            columns = [i for i, cell in enumerate(cells) if re.search(r"\b(?:owner|contract)\b", cell, re.I)]
+            for i in columns:
+                if (why := bad(cells[i])):
+                    errors.append(f"docs/RULE-CONTRACTS.md:{number}: the '{cells[i]}' column heading names {why}.")
+            columns = columns or [-1]
+            continue
+        for i in columns:
+            if 0 <= i < len(cells) and (why := bad(cells[i])):
+                errors.append(f"docs/RULE-CONTRACTS.md:{number}: an owner or contract cell names {why}.")
+    return errors
+
+
+PATH_REFERENCE = re.compile(r"`([^`\s]+\.(?:py|md|json|mjs|ts))`")
+# S5 exclusions, each with its reason:
+#  - a path holding a placeholder (`<task>`, `<name>`, `YYYY`, `*`) names a pattern, not a file;
+#  - an absolute path, `~/...`, `$VAR/...` or a URL names something outside this repository;
+#  - a bare file name without a folder (`PLAN.md`, `package.json`) is a generic name in the user's project;
+#  - a path in a sentence that says it was removed, retired, renamed or archived is history, not a reference;
+#  - `docs/plans/` and `.artifacts/` paths name task records and output of the user's project or of past tasks;
+#  - a path under a project folder this package has no copy of (`src/`, `app/`, `tests/x.test.ts`-style examples
+#    named in PATH_EXAMPLES) is an example of the user's project;
+#  - files under a skill's `examples/` folder are sample records of a user's project, so their paths are not checked;
+#  - PATH_EXCEPTIONS lists single (file, path) pairs that name a file in the user's project, each with its reason.
+# A path right after a skill's name ("ui-design `scripts/class_rules.py`", "codebase-map's `examples/x.json`")
+# resolves in that skill's folder.
+PATH_PLACEHOLDER = re.compile(r"[<>*{}$]|YYYY|\.\.\.")
+REMOVED_WORDS = re.compile(r"\b(?:removed|retired|renamed|archived|formerly|deleted|no longer ships?)\b", re.I)
+PATH_EXCEPTIONS = {
+    ("skills/verify-app/GUIDE.md", "features/README.md"): "the index of the per-app skill the guide writes into "
+                                                          "the user's project (`.claude/skills/verify-<app>/`)",
+}
+PATH_EXAMPLES = ("src/", "app/", "lib/", "packages/", "node_modules/", "vendor/", "docs/plans/", ".artifacts/",
+                 ".claude/", ".codex/", ".agents/", "tests/x.", "e2e/")
+
+
+def _path_scope(root: Path) -> list[Path]:
+    found = [root / name for name in ("AGENTS.md", "CONTEXT.md") if (root / name).is_file()]
+    found += sorted((root / "docs").glob("*.md")) if (root / "docs").is_dir() else []
+    return found + [path for _, path in _skill_markdown(root)]
+
+
+def path_reference_errors(root: Path, files: list[Path] | None = None) -> list[str]:
+    """S5: each backticked repository path to a .py, .md, .json, .mjs or .ts file exists, relative to the repository
+    root, the file's folder, its skill folder or skills/. Exclusions: PATH_REFERENCE's comment above."""
+    errors: list[str] = []
+    skills = {p.name for p in (root / "skills").iterdir() if p.is_dir()} if (root / "skills").is_dir() else set()
+    for path in files if files is not None else _path_scope(root):
+        relative = path.relative_to(root).as_posix()
+        if re.match(r"skills/[^/]+/examples/", relative):
+            continue
+        skill = root / "/".join(relative.split("/")[:2]) if relative.startswith("skills/") else None
+        bases = [root, path.parent] + ([skill] if skill else []) + [root / "skills"]
+        text = re.sub(r"^```.*?^```[^\n]*$", lambda block: "\n" * block[0].count("\n"),
+                      path.read_text(encoding="utf-8-sig"), flags=re.M | re.S)  # code blocks out, line numbers kept
+        for number, line in enumerate(text.splitlines(), 1):
+            for found in PATH_REFERENCE.finditer(line):
+                cited = found[1].rstrip(".,;:")
+                if ("/" not in cited or PATH_PLACEHOLDER.search(cited) or cited.startswith(("/", "~", "http"))
+                        or re.match(r"[A-Za-z]:", cited) or cited.startswith(PATH_EXAMPLES)):
+                    continue
+                start = max(line.rfind(". ", 0, found.start()), 0)
+                end = line.find(". ", found.end())
+                if REMOVED_WORDS.search(line[start:end if end >= 0 else len(line)]):
+                    continue
+                named = re.search(r"([a-z][a-z0-9-]*)(?:'s)?\s+$", line[:found.start()])
+                extra = [root / "skills" / named[1]] if named and named[1] in skills else []
+                if (relative, cited) not in PATH_EXCEPTIONS and not any((b / cited).exists() for b in bases + extra):
+                    errors.append(f"{relative}:{number}: `{cited}` does not exist.")
+    return errors
+
+
+ARCHIVE_BANNER = "ARCHIVED — not a current rule"
+
+
+def archive_errors(root: Path) -> list[str]:
+    """A4: an archived SKILL.md cannot be loaded as a live skill and says so on its first line after the frontmatter;
+    the archived test prompt says so on its first line."""
+    errors: list[str] = []
+    for path in sorted((root / "docs/archive").rglob("SKILL.md")) if (root / "docs/archive").is_dir() else []:
+        relative = path.relative_to(root).as_posix()
+        text = path.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+        header = re.match(r"\A---\n(.*?)\n---\n", text, re.S)
+        if not header or not re.search(r"^disable-model-invocation: true$", header[1], re.M):
+            errors.append(f"{relative}: archived skill needs `disable-model-invocation: true` in its frontmatter.")
+        body = text[header.end():] if header else text
+        if not body.lstrip("\n").startswith(ARCHIVE_BANNER):
+            errors.append(f"{relative}: the first line after the frontmatter must start \"{ARCHIVE_BANNER}\".")
+    prompt = root / "docs/archive/CLAUDE-TEST-PROMPT.txt"
+    if prompt.is_file() and not prompt.read_text(encoding="utf-8-sig").startswith(ARCHIVE_BANNER):
+        errors.append(f"docs/archive/CLAUDE-TEST-PROMPT.txt: the first line must start \"{ARCHIVE_BANNER}\".")
+    return errors
+
+
+# S6: file loads that cross a folder boundary, by (file, enclosing function). A load of a sibling file through
+# `Path(__file__).with_name(...)` needs no entry; tools/ may load package scripts freely. An entry that no longer
+# matches a load is an error too, so the list stays true.
+CROSS_LOADS = {
+    ("hooks/approval.py", "_load"): "the offer hook runs the workflow's own offers.py, settings.py and "
+                                    "legacy_inventory.py, so hook and record scripts read one offer format",
+    ("hooks/lib/checks.py", "reply_module"): "the hooks' library loads read_evidence.py from hooks/, the folder above "
+                                             "it, once per process (the read-evidence library of the read checks)",
+    ("hooks/lib/checks.py", "required_reads_module"): "rule-maker's required_reads.py is the one parser of the "
+                                                      "required-read grammar (G3), shared with docs_check.py",
+    ("hooks/lib/checks.py", "ui_cues"): "the style note uses ui-design's review_ui_diff.py cues, so the hook and the "
+                                        "review list one set of cues",
+    ("skills/codebase-map/scripts/kit_bindings.py", "kit_api"): "kit references resolve through the sibling "
+                                                               "ui-design skill's check_design_kit.py",
+    ("skills/rule-maker/scripts/activate_rules.py", "load_file_helpers"): "activation reuses the workflow's "
+                                                                          "global_policy.py safe config writers",
+    ("skills/workflow/scripts/offers.py", "agreement_missing"): "`offer create` reads the Agreement line with the "
+                                                               "hook's own parser (phase_gate.py), so the two never "
+                                                               "disagree on what counts as agreed",
+    ("skills/workflow/scripts/record.py", "review_notes"): "review notes read workflow-deliver's completion_check.py "
+                                                           "snapshot format",
+    ("skills/workflow-deliver/scripts/completion_check.py", "_load_task_lock"): "the completion record and the "
+                                                                                "task records share workflow's one "
+                                                                                "task_lock.py lock",
+}
+LOADERS = ("spec_from_file_location", "run_path", "SourceFileLoader", "SourcelessFileLoader")
+
+
+def _stdlib() -> frozenset[str]:
+    return frozenset(getattr(sys, "stdlib_module_names", ())) | {"__future__"}
+
+
+IMPORT_LINE = re.compile(r"^\s*import\s+([\w., ]+)|^\s*from\s+(\.*)([\w.]*)\s+import\b")
+LOADER_CALL = re.compile(r"\b(?:" + "|".join(LOADERS) + r")\s*\(")
+
+
+def _indent(line: str) -> int:
+    return len(line) - len(line.lstrip())
+
+
+def _snippet(lines: list[str], start: int, end: int):
+    """The parsed statements of lines[start:end], dedented; None when they don't parse."""
+    import ast
+    import textwrap
+    try:
+        return ast.parse(textwrap.dedent("\n".join(lines[start:end])))
+    except SyntaxError:
+        return None
+
+
+def _load_target(lines: list[str], number: int):
+    """(enclosing function name or '<module>', the path expression of the loader call on line `number` (0-based) with
+    names followed to their assignment in the function, then at the top level)."""
+    import ast
+    here = _indent(lines[number])
+    start, owner = None, "<module>"
+    for i in range(number - 1, -1, -1):
+        found = re.match(r"(\s*)(?:async\s+)?def\s+([A-Za-z_]\w*)", lines[i])
+        if found and len(found[1]) < here:
+            start, owner = i, found[2]
+            break
+    if start is not None:
+        end = next((i for i in range(start + 1, len(lines))
+                    if lines[i].strip() and _indent(lines[i]) <= _indent(lines[start])), len(lines))
+        tree = _snippet(lines, start, end)
+    else:
+        tree = next((t for size in range(1, 12) if (t := _snippet(lines, number, number + size))), None)
+    if tree is None:
+        return owner, None
+    calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and
+             (getattr(n.func, "attr", None) or getattr(n.func, "id", None)) in LOADERS]
+    line = number - (start or number) + 1
+    call = min(calls, key=lambda n: abs(n.lineno - line), default=None)
+    target = call.args[-1] if call is not None and call.args else None
+    local = {name.id: n.value for n in ast.walk(tree) if isinstance(n, ast.Assign)
+             for name in n.targets if isinstance(name, ast.Name)}
+    for _ in range(3):  # follow a name to its assignment in the function, then at the top level
+        if not isinstance(target, ast.Name):
+            break
+        if target.id in local:
+            target = local[target.id]
+            continue
+        top = next((i for i, text in enumerate(lines) if re.match(re.escape(target.id) + r"\s*=(?!=)", text)), None)
+        parsed = next((t for size in range(1, 6) if top is not None and (t := _snippet(lines, top, top + size))), None)
+        target = parsed.body[0].value if parsed and isinstance(parsed.body[0], ast.Assign) else None
+    return owner, target
+
+
+def import_boundary_errors(root: Path, allowed: dict | None = None) -> list[str]:
+    """S6: hooks/*.py import only the standard library, hooks/ siblings and hooks/lib; skills/ scripts never import
+    tools/ or tests/; tools/ never imports tests/; no file under hooks/, skills/ or tools/ loads a file from tests/; a
+    load that crosses a folder boundary from hooks/ or skills/ is listed in CROSS_LOADS."""
+    import ast
+    allowed = CROSS_LOADS if allowed is None else allowed
+    errors: list[str] = []
+    stdlib = _stdlib()
+    siblings = {p.stem for p in (root / "hooks").glob("*.py")} | {"lib"}
+    seen: set[tuple[str, str]] = set()
+    for path in _python_files(root):
+        relative = path.relative_to(root).as_posix()
+        area = relative.split("/", 1)[0]
+        lines = _source(path).splitlines()
+        for number, line in enumerate(lines, 1):
+            found = IMPORT_LINE.match(line)
+            if found and not found[2]:
+                modules = [part.split(" as ")[0].strip() for part in found[1].split(",")] if found[1] else [found[3]]
+                for module in filter(None, modules):
+                    top = module.split(".", 1)[0]
+                    if area == "hooks" and top not in stdlib and top not in siblings:
+                        errors.append(f"{relative}:{number}: hooks import only the standard library and hooks/ "
+                                      f"siblings, not '{module}'.")
+                    if top == "tests" or (area == "skills" and top == "tools"):
+                        errors.append(f"{relative}:{number}: {area}/ must not import '{module}'.")
+            if not LOADER_CALL.search(line.split("#", 1)[0]) or re.match(r"\s*(?:def|class)\b", line):
+                continue
+            owner, target = _load_target(lines, number - 1)
+            words = [n.value for n in ast.walk(target) if isinstance(n, ast.Constant) and isinstance(n.value, str)] \
+                if target is not None else []
+            if any(re.search(r"(?:^|[\\/])tests(?:[\\/]|$)", word) for word in words):
+                errors.append(f"{relative}:{number}: loads a file from tests/.")
+                continue
+            sibling = (isinstance(target, ast.Call) and isinstance(target.func, ast.Attribute)
+                       and target.func.attr == "with_name")
+            if area == "tools" or sibling:
+                continue
+            seen.add((relative, owner))
+            if (relative, owner) not in allowed:
+                errors.append(f"{relative}:{number}: {owner}() loads a file outside its folder; list it with a "
+                              "reason in tools/validate.py CROSS_LOADS or load a sibling through with_name().")
+    for stale in sorted(set(allowed) - seen):
+        errors.append(f"tools/validate.py CROSS_LOADS lists {stale[0]} {stale[1]}(), which loads no outside file.")
+    return errors
+
+
+def static_check_errors(root: Path) -> list[str]:
+    """The S2 to S6 and A4 checks; each also runs alone from tests/test_static_checks.py."""
+    errors = code_reference_errors(root) + owner_phrase_errors(root) + owner_location_errors(root)
+    errors += path_reference_errors(root) + archive_errors(root) + import_boundary_errors(root)
+    return errors
 
 
 def validate_package(root: Path) -> list[str]:
@@ -438,6 +826,10 @@ def validate_package(root: Path) -> list[str]:
             errors += synonym_findings(root)
     except (OSError, ValueError) as exc:
         errors.append(f"CONTEXT.md error: {exc}")
+    try:
+        errors += static_check_errors(root)
+    except (OSError, ValueError, UnicodeError) as exc:
+        errors.append(f"Static checks error: {exc}")
 
     try:
         rules_version = json.loads((root / "skills/rule-maker/rules/version.json").read_text(encoding="utf-8")).get(

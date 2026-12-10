@@ -39,6 +39,20 @@ import unicodedata
 LISTS = ("paths", "operations", "delegable_paths", "delegable_operations", "exclusions", "conditions", "checks")
 CANONICAL = ("behaviour",) + LISTS + ("parent", "parent_provenance")
 STATES = ("draft", "approved", "superseded", "revoked")
+# C-OFFER-1 names the stored `draft` state "pending": a draft is pending once the hook sees a verified presentation,
+# which is never stored. Only these documented names may differ from STATES.
+STATE_ALIASES = {"pending": "draft"}
+# The offer lifecycle: event -> (states it may happen in, the state after it, None for unchanged, and the refusal).
+# Every state change goes through transition(); nothing leaves superseded or revoked.
+TRANSITIONS = {
+    "approve": (("draft",), "approved", "offer #{id} is {state}; only a draft offer can be approved"),
+    "reapprove": (("approved",), "approved", "offer #{id} is {state}; only an approved offer can be approved again"),
+    "supersede": (("draft", "approved"), "superseded", "offer #{id} is {state}; revise the current offer"),
+    "revoke": (("draft", "approved"), "revoked", "offer #{id} is already {state}"),
+    "decide_presentation": (("draft", "approved"), None, "offer #{id} is {state}"),
+}
+INITIAL_STATE = "draft"  # what `offer create`, `revise`, `extend` and `derive` write
+REQUIRED = {"id": int, "canonical": dict, "hash": str, "state": str}
 DECISIONS = ("asked", "html-first", "chat")
 OFFER_FILE = re.compile(r"^offer-(\d+)\.json$")
 
@@ -137,6 +151,50 @@ def offer_path(folder: pathlib.Path, offer_id: int) -> pathlib.Path:
     return folder / "offers" / f"offer-{offer_id}.json"
 
 
+def next_state(state: str, event: str) -> str:
+    """The state after `event` in `state`, from TRANSITIONS; OfferError when the event isn't allowed there."""
+    if event not in TRANSITIONS:
+        raise ValueError(f"unknown offer event {event!r}; one of {', '.join(TRANSITIONS)}")
+    if state not in STATES:
+        raise ValueError(f"unknown offer state {state!r}; one of {', '.join(STATES)}")
+    allowed, after, _ = TRANSITIONS[event]
+    if state not in allowed:
+        raise OfferError(f"offer event {event} is not allowed in state {state}")
+    return state if after is None else after
+
+
+def check_transition(offer: dict, event: str) -> None:
+    """Refuse `event` on this offer, with the event's own message, when TRANSITIONS doesn't allow it."""
+    try:
+        next_state(offer["state"], event)
+    except OfferError:
+        raise OfferError(TRANSITIONS[event][2].format(id=offer["id"], state=offer["state"])) from None
+
+
+def transition(offer: dict, event: str, **changes) -> dict:
+    """The one place an offer's state changes: check `event` against TRANSITIONS, then set the new state and the
+    event's other fields (`changes`). The caller holds task_lock and saves the offer."""
+    check_transition(offer, event)
+    offer.update(changes, state=next_state(offer["state"], event))
+    return offer
+
+
+def checked_record(offer, offer_id: int) -> dict:
+    """A loaded record's required fields and state, before anything relies on them."""
+    if not isinstance(offer, dict):
+        raise OfferError(f"offer #{offer_id} is not a JSON object")
+    for key, kind in REQUIRED.items():
+        if not isinstance(offer.get(key), kind) or (kind is int and isinstance(offer.get(key), bool)):
+            raise OfferError(f"offer #{offer_id} has no valid {key} field")
+    if offer["id"] != offer_id:
+        raise OfferError(f"offer #{offer_id} is stored as offer #{offer['id']}")
+    if offer["state"] not in STATES:
+        raise OfferError(f"offer #{offer_id} has the unknown state {offer['state']!r}; one of {', '.join(STATES)}")
+    if offer.get("decision") is not None and not isinstance(offer["decision"], dict):
+        raise OfferError(f"offer #{offer_id} has a decision reference that is not a JSON object")
+    return offer
+
+
 def load(folder: pathlib.Path, offer_id: int) -> dict:
     try:
         offer = json.loads(offer_path(folder, offer_id).read_text(encoding="utf-8"))
@@ -144,6 +202,7 @@ def load(folder: pathlib.Path, offer_id: int) -> dict:
         raise OfferError(f"offer #{offer_id} does not exist in {folder}") from None
     except ValueError as exc:
         raise OfferError(f"offer #{offer_id} is not valid JSON ({exc})") from None
+    offer = checked_record(offer, offer_id)
     if offer_hash(offer.get("canonical", {})) != offer.get("hash"):
         raise OfferError(f"offer #{offer_id} was edited by hand: its canonical fields no longer match its hash")
     return offer
@@ -182,7 +241,7 @@ def now() -> str:
 def new_offer(folder: pathlib.Path, canonical: dict, display: str, supersedes: int | None = None) -> dict:
     ids = [o["id"] for o in all_offers(folder)]
     offer = {"schema": 1, "presentation_format": 5, "id": (max(ids) + 1) if ids else 1, "task": folder.resolve().name, "created": now(),
-             "canonical": canonical, "hash": offer_hash(canonical), "display": display, "state": "draft",
+             "canonical": canonical, "hash": offer_hash(canonical), "display": display, "state": INITIAL_STATE,
              "presentation_decision": None, "decision": None, "supersedes": supersedes, "superseded_by": None}
     save(folder, offer, new=True)
     return offer
@@ -250,8 +309,7 @@ def extend(folder: pathlib.Path, old_id: int, additions: dict, notes: list[str] 
 def _revise(folder: pathlib.Path, old: dict, data: dict, notes: list[str]) -> dict:
     """The new offer replacing `old`; callers hold task_lock and loaded `old` inside it."""
     old_id = old["id"]
-    if old["state"] in ("superseded", "revoked"):
-        raise OfferError(f"offer #{old_id} is {old['state']}; revise the current offer")
+    check_transition(old, "supersede")
     parent_id = old["canonical"]["parent"]
     data = kept_delegation(old, data, notes)
     canonical = canonical_fields({**data, "parent": None, "parent_provenance": None})
@@ -260,14 +318,34 @@ def _revise(folder: pathlib.Path, old: dict, data: dict, notes: list[str]) -> di
     if offer_hash(canonical) == old["hash"]:
         raise OfferError(f"the canonical fields are unchanged; offer #{old_id} still stands (edit display text only)")
     offer = new_offer(folder, canonical, str(data.get("display", "")), supersedes=old_id)
-    old.update(state="superseded", superseded_by=offer["id"])
+    transition(old, "supersede", superseded_by=offer["id"])
     save(folder, old, new=False)
     return offer
 
 
+def _segment(pattern: str, name: str) -> bool:
+    """One folder or file name against one glob segment: `*` (and a `**` inside a name) and `?` stay in the name."""
+    regex = re.escape(pattern).replace(r"\*\*", r"\*").replace(r"\*", "[^/]*").replace(r"\?", "[^/]")
+    return re.fullmatch(regex, name) is not None
+
+
+def _glob(parts: list[str], names: list[str]) -> bool:
+    """G1: segment globs. A whole `**` segment matches any number of folders, none included (`src/**/a.ts` covers
+    src/a.ts, the usual globstar); a trailing `**` needs at least one name below, so `src/**` never covers the folder
+    `src` itself (narrower than globstar, on purpose: fails closed for a write to the folder; list `src/` for that)."""
+    if not parts:
+        return not names
+    if parts[0] == "**":
+        if len(parts) == 1:
+            return bool(names)
+        return any(_glob(parts[1:], names[i:]) for i in range(len(names) + 1))
+    return bool(names) and _segment(parts[0], names[0]) and _glob(parts[1:], names[1:])
+
+
 def _covers(scope: str, entry: str) -> bool:
     """Whether one delegable path entry covers a child entry: the same path, a folder (`dir/`) containing it, or a
-    glob matching it. A child glob or folder must sit inside a parent folder or be the same text."""
+    glob matching it (`_glob`: `*` and `?` stay inside one name, only a whole `**` segment crosses folders). A child
+    glob or folder must sit inside a parent folder or be the same text."""
     if scope == entry:
         return True
     if scope.endswith("/"):
@@ -275,8 +353,7 @@ def _covers(scope: str, entry: str) -> bool:
     if "*" in scope or "?" in scope:
         if "*" in entry or "?" in entry or entry.endswith("/"):
             return False
-        pattern = re.escape(scope).replace(r"\*\*", "\0").replace(r"\*", "[^/]*").replace(r"\?", "[^/]").replace("\0", ".*")
-        return re.fullmatch(pattern, entry) is not None
+        return _glob(scope.split("/"), entry.split("/"))
     return False
 
 
@@ -494,9 +571,7 @@ def set_presentation(folder: pathlib.Path, offer_id: int, decision: str) -> dict
         raise OfferError(f"the presentation decision is one of {', '.join(DECISIONS)}")
     with task_lock(folder):
         offer = load(folder, offer_id)
-        if offer["state"] in ("superseded", "revoked"):
-            raise OfferError(f"offer #{offer_id} is {offer['state']}")
-        offer["presentation_decision"] = decision
+        transition(offer, "decide_presentation", presentation_decision=decision)
         save(folder, offer, new=False)
         return offer
 
@@ -508,10 +583,8 @@ def approve(folder: pathlib.Path, offer_id: int, session: str, turn: str, presen
         raise OfferError("the decision reference needs the session id, the user turn id and the presentation reference")
     with task_lock(folder):
         offer = load(folder, offer_id)
-        if offer["state"] != "draft":
-            raise OfferError(f"offer #{offer_id} is {offer['state']}; only a draft offer can be approved")
-        offer.update(state="approved", decision={"session": session.strip(), "turn": turn.strip(),
-                                                 "presentation": presentation.strip(), "recorded": now()})
+        transition(offer, "approve", decision={"session": session.strip(), "turn": turn.strip(),
+                                               "presentation": presentation.strip(), "recorded": now()})
         save(folder, offer, new=False)
         return offer
 
@@ -523,10 +596,8 @@ def reapprove(folder: pathlib.Path, offer_id: int, session: str, turn: str, pres
         raise OfferError("the decision reference needs the session id, the user turn id and the presentation reference")
     with task_lock(folder):
         offer = load(folder, offer_id)
-        if offer["state"] != "approved":
-            raise OfferError(f"offer #{offer_id} is {offer['state']}; only an approved offer can be approved again")
-        offer["decision"] = {"session": session.strip(), "turn": turn.strip(), "presentation": presentation.strip(),
-                             "recorded": now()}
+        transition(offer, "reapprove", decision={"session": session.strip(), "turn": turn.strip(),
+                                                 "presentation": presentation.strip(), "recorded": now()})
         save(folder, offer, new=False)
         return offer
 
@@ -534,9 +605,7 @@ def reapprove(folder: pathlib.Path, offer_id: int, session: str, turn: str, pres
 def revoke(folder: pathlib.Path, offer_id: int) -> dict:
     with task_lock(folder):
         offer = load(folder, offer_id)
-        if offer["state"] in ("superseded", "revoked"):
-            raise OfferError(f"offer #{offer_id} is already {offer['state']}")
-        offer["state"] = "revoked"
+        transition(offer, "revoke")
         save(folder, offer, new=False)
         return offer
 
@@ -547,6 +616,26 @@ def read_input(source: str) -> dict:
         return json.loads(raw.decode("utf-8-sig"))
     except (UnicodeError, ValueError) as exc:
         raise OfferError(f"the offer input is not JSON ({exc})") from None
+
+
+def agreement_missing(folder: pathlib.Path) -> str | None:
+    """Agreement before offer (VISUAL-REVIEW.md "The gates"): why `offer create` must wait, or None when the task's
+    checkpoint records the agreement as agreed, waived, legacy or not required (a lightweight edit or a one-ticket
+    offer). The line is read by the hook's own parser (phase_gate.agreement_line_problem); a missing PLAN.md, a
+    missing line or a parser that can't be loaded refuses."""
+    try:
+        plan = (folder / "PLAN.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return f"{folder.name} has no readable PLAN.md, so its agreement (gate one) can't be checked"
+    gate_file = pathlib.Path(__file__).resolve().parents[3] / "hooks" / "phase_gate.py"
+    try:
+        spec = importlib.util.spec_from_file_location("workflow_axa_offer_gate", gate_file)
+        gate = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gate)
+        problem = gate.agreement_line_problem(gate.checkpoint(plan))
+    except Exception as exc:  # a missing or broken parser refuses, with the reason
+        return f"the agreement parser ({gate_file}) can't be loaded ({type(exc).__name__}: {exc})"
+    return f"the checkpoint of {folder.name} {problem}" if problem else None
 
 
 def main(argv: list[str]) -> int:
@@ -583,6 +672,11 @@ def main(argv: list[str]) -> int:
     try:
         folder = folder_of(args.task)
         if args.command == "create":
+            missing = agreement_missing(folder)
+            if missing:
+                raise OfferError(f"{missing}. An offer comes after the owner's agreement (workflow-clarify step 4); a "
+                                 "lightweight edit or a one-ticket offer records `not required`. Record the answer on "
+                                 "the `- Agreement (gate one):` line with record.py set-line, then create the offer.")
             offer = create(folder, read_input(args.source))
         elif args.command in ("revise", "extend"):
             notes = []

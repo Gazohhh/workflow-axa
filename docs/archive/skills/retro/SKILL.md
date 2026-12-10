@@ -4,6 +4,8 @@ description: "Run a retrospective over one or many coding sessions."
 disable-model-invocation: true
 ---
 
+ARCHIVED — not a current rule; no current skill replaces it, and VENDORED-SKILLS.md keeps its credits.
+
 The user has asked for a **retrospective**, usually after a delivery or across many sessions. You are finding what slows the user down and suggesting improvements to the coding agent's **environment** to improve future runs. Only the user starts a retrospective; the workflow never runs one on its own.
 
 ## Steps

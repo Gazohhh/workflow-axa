@@ -14,6 +14,8 @@ import time
 import unittest
 from pathlib import Path
 
+from hook_harness import InProcessMixin, process_smoke
+
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "hooks/approval.py"
 spec = importlib.util.spec_from_file_location("workflow_axa_offers", ROOT / "skills/workflow/scripts/offers.py")
@@ -30,7 +32,7 @@ def load_hook():
     """The hook as a module, for the pure functions (decide, fold) and main()."""
     spec = importlib.util.spec_from_file_location("approval_under_test", HOOK)
     module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module  # its dataclasses look their module up while it loads
+    sys.modules[spec.name] = module  # registered before it runs, as an imported module would be
     spec.loader.exec_module(module)
     return module
 
@@ -130,6 +132,13 @@ class ApprovalHookCase(unittest.TestCase):
     def readable_question(self):
         return offers.presentation(offers.load(self.folder, self.offer["id"]), self.folder, question=True)
 
+    def resumed(self, task=TASK):
+        """A new session that works on `task`: the owner names it. S1 (C-OFFER-9): an approval authorises only the
+        sessions on its own task, so a session that never named a task (and saw no presentation) gets none."""
+        rows = Rows().router()
+        rows.owner(f"pick up docs/plans/{task}")
+        return rows
+
     def presented(self, rows=None, offer=None):
         rows = rows or Rows().router()
         offer = offer or offers.load(self.folder, self.offer["id"])
@@ -178,7 +187,7 @@ class ApprovalHookCase(unittest.TestCase):
         return reason
 
 
-class PresentationAndAnswers(ApprovalHookCase):
+class PresentationAndAnswers(InProcessMixin, ApprovalHookCase):
     """C-OFFER-2, -3, -4: presentation is the exact rendering; the answer forms are closed."""
 
     def test_without_any_offer_the_refusal_says_how_to_create_one(self):
@@ -367,7 +376,7 @@ class PresentationAndAnswers(ApprovalHookCase):
         self.allowed(rows)
 
 
-class FormatTwoPresentation(ApprovalHookCase):
+class FormatTwoPresentation(InProcessMixin, ApprovalHookCase):
     """The readable presentation counts only as the generated text, at the end of the message, with nothing that can
     hide it before it; format 1 keeps counting for the same offer."""
 
@@ -503,7 +512,7 @@ class FormatTwoPresentation(ApprovalHookCase):
         self.denied(rows)
 
 
-class LightweightOffer(ApprovalHookCase):
+class LightweightOffer(InProcessMixin, ApprovalHookCase):
     """Item 15 (D1): the lightweight offer's one question has two answers, Approve and Change something."""
 
     THREE = ["Show review.html first", "Approve from this summary", "Change something"]
@@ -562,7 +571,7 @@ class LightweightOffer(ApprovalHookCase):
                              data={"file_path": str(self.repo / "tests/vat.spec.ts"), "content": "x"}, tool="Write")
 
 
-class TypedAnswerLabels(ApprovalHookCase):
+class TypedAnswerLabels(InProcessMixin, ApprovalHookCase):
     """E10 of 2026-11-19-workflow-speed: without a question tool (claude -p) the agent prints the offer as text and the
     owner types one of the presented answers; either printed form of `offer present` is a presentation."""
 
@@ -626,7 +635,7 @@ class TypedAnswerLabels(ApprovalHookCase):
         self.denied(rows, **self.target())
 
 
-class OfferStates(ApprovalHookCase):
+class OfferStates(InProcessMixin, ApprovalHookCase):
     """C-OFFER-1, -5: revisions, withdrawal and provenance across sessions."""
 
     def test_a_superseded_offer_no_longer_covers_anything(self):
@@ -797,7 +806,15 @@ class OfferStates(ApprovalHookCase):
         turn = earlier.owner("yes")
         earlier.write(self.sessions / "s-earlier.jsonl")
         offers.approve(self.folder, 1, "s-earlier", turn, earlier.rows[-2]["uuid"])
-        self.allowed(Rows().router())  # a new session: the reference re-checks in s-earlier
+        self.allowed(self.resumed())  # a new session on the task: the reference re-checks in s-earlier
+
+    def test_s1_an_approval_authorises_only_sessions_on_its_own_task(self):
+        # S1 (model-found, tests/test_offer_model.py): before the fix every task's approved offers were usable, so a
+        # session on another task, or on none, could write what task 2026-11-15-vat's approval covers.
+        self.earlier_approval()
+        self.denied(Rows().router(), f"Approved offer #1 of task {TASK}", "this session is on no task yet")
+        self.denied(self.resumed("2026-11-16-readme"), "this session is on task 2026-11-16-readme")
+        self.allowed(self.resumed())  # naming the task is enough: the approval is not asked again (C-OFFER-5)
 
     def earlier_approval(self, stem="s-earlier", then=()):
         earlier = self.presented()
@@ -810,7 +827,7 @@ class OfferStates(ApprovalHookCase):
 
     def test_this_sessions_withdrawal_or_narrowing_ends_a_resumed_approval(self):
         self.earlier_approval()
-        rows = Rows().router()
+        rows = self.resumed()
         self.allowed(rows)
         rows.owner("I revoke that")
         self.denied(rows, "withdraws it")
@@ -820,7 +837,7 @@ class OfferStates(ApprovalHookCase):
 
     def test_an_earlier_unresumed_stop_holds_until_the_owner_continues(self):
         self.earlier_approval(then=("stop",))
-        rows = Rows().router()
+        rows = self.resumed()
         self.denied(rows, "stopped the work in an earlier session")
         rows.owner("continue")
         self.allowed(rows)
@@ -849,19 +866,21 @@ class OfferStates(ApprovalHookCase):
         unrelated.owner("I revoke that")  # before this other session ever names the task
         unrelated.say(f"Now docs/plans/{TASK}")
         unrelated.write(self.sessions / "s-later-mention.jsonl")
-        self.allowed(Rows().router())
+        self.allowed(self.resumed())
 
     def test_switching_to_another_task_ends_what_messages_can_touch(self):
         self.earlier_approval()
         self.session("s-switched", "now work on docs/plans/2026-11-16-readme", "only update the README",
                                 "stop")
-        self.allowed(Rows().router())  # the narrowing and stop were about the other task
+        self.allowed(self.resumed())  # the narrowing and stop were about the other task
         rows = self.presented()  # the current session: on this task, then on another one
         rows.owner("yes")
         rows.owner("now work on docs/plans/2026-11-16-readme")
         rows.owner("only update the README")
-        self.allowed(rows)
+        # S1: on the other task, this task's approval authorises nothing; it is still approved (named as such)
+        self.denied(rows, f"Approved offer #1 of task {TASK}", "this session is on task 2026-11-16-readme")
         rows.owner(f"back to docs/plans/{TASK}")
+        self.allowed(rows)  # the README narrowing was about the other task
         rows.owner("only change the tests")
         self.denied(rows, "may narrow it")
 
@@ -916,7 +935,9 @@ class OfferStates(ApprovalHookCase):
         rows.owner("yes")
         rows.say(offers.rendering(old, other))
         rows.owner("I revoke that, not approved")
-        self.allowed(rows)
+        # the format 1 presentation moved the session to the README task, so the withdrawal was about that task:
+        # this task's offer is still approved, but (S1) authorises only sessions on its own task
+        self.denied(rows, f"Approved offer #1 of task {TASK}", "this session is on task 2026-11-16-readme")
 
     def test_the_session_follows_a_question_approval_but_not_a_presentation_text_undid(self):
         other = self.repo / "docs/plans/2026-11-16-readme"
@@ -968,6 +989,8 @@ class OfferStates(ApprovalHookCase):
         rows.owner("stop")
         self.denied(rows, "stopped the work")  # within one session a stop is never task-bound: continue lifts it
         rows.owner("continue")
+        self.denied(rows, "on its own task")  # lifted; S1: the session is on the README task now
+        rows.owner(f"back to docs/plans/{TASK}")
         self.allowed(rows)
 
     def test_an_offer_approved_by_button_or_slash_command_lifts_the_pause(self):
@@ -1103,9 +1126,9 @@ class OfferStates(ApprovalHookCase):
         self.stamped("s-undated", "", "I revoke that")
         undated = self.sessions / "s-undated.jsonl"
         os.utime(undated, (time.time(), START - 1))  # it ended before the approval: provably earlier
-        self.allowed(Rows().router())
+        self.allowed(self.resumed())
         os.utime(undated, (time.time(), self.approved_at() + 100))  # still changing after the approval
-        self.denied(Rows().router(), "can't be established")
+        self.denied(self.resumed(), "can't be established")
         global CLOCK
         CLOCK = itertools.count(int(self.approved_at() - START) + 200)  # the owner approves again, after it ended
         rows = self.presented()
@@ -1127,7 +1150,7 @@ class OfferStates(ApprovalHookCase):
         five = dt.timezone(dt.timedelta(hours=5))
         before = dt.datetime.fromtimestamp(self.approved_at() - 3600, five).isoformat()  # "+05:00"
         self.stamped("s-zone-before", before, "I revoke that")
-        self.allowed(Rows().router())
+        self.allowed(self.resumed())
         after = dt.datetime.fromtimestamp(self.approved_at() + 1, five).isoformat()
         self.stamped("s-zone-after", after, "I revoke that")
         self.denied(Rows().router(), "withdraws it")
@@ -1178,9 +1201,9 @@ class OfferStates(ApprovalHookCase):
     def test_stops_and_continues_across_sessions_apply_in_time_order(self):
         self.earlier_approval()
         self.session("s-paused", "stop")
-        self.denied(Rows().router(), "stopped the work in an earlier session")
+        self.denied(self.resumed(), "stopped the work in an earlier session")
         self.session("s-resumed", "continue")
-        self.allowed(Rows().router())
+        self.allowed(self.resumed())
 
     def test_report_first_survives_into_a_new_session(self):
         typed = self.presented()
@@ -1216,7 +1239,7 @@ class OfferStates(ApprovalHookCase):
         self.allowed(now)
         decision = offers.load(self.folder, 1)["decision"]
         self.assertEqual((decision["session"], decision["turn"]), (self.path.stem, turn))
-        self.allowed(Rows().router(), path=self.sessions / "s-later.jsonl")  # the next session re-checks s-now
+        self.allowed(self.resumed(), path=self.sessions / "s-later.jsonl")  # the next session re-checks s-now
 
     def test_a_reference_that_does_not_validate_is_not_approval(self):
         earlier = self.presented()
@@ -1229,7 +1252,7 @@ class OfferStates(ApprovalHookCase):
         self.assertNotIn(f"#1 ({TASK})", reason)
 
 
-class ChildrenAndRules(ApprovalHookCase):
+class ChildrenAndRules(InProcessMixin, ApprovalHookCase):
     """C-OFFER-6 (children carry the parent's approval) and C-RULES-1 (an open rules question pauses writes)."""
 
     def test_a_derived_child_offer_needs_no_new_answer_while_its_parent_holds(self):
@@ -1268,7 +1291,7 @@ class ChildrenAndRules(ApprovalHookCase):
         self.allowed(rows)
 
 
-class ProtectedOperations(ApprovalHookCase):
+class ProtectedOperations(InProcessMixin, ApprovalHookCase):
     """C-SAFE-1 and C-CSS-1/2."""
 
     def approved(self):
@@ -1416,8 +1439,11 @@ class ProtectedOperations(ApprovalHookCase):
                 self.denied(rows, "can't read", tool="Bash", data={"command": unreadable})
 
     def test_an_offer_command_never_changes_the_legacy_gates_current_task(self):
-        g = load_hook().gate()
-        g.CACHE_DIR = Path(self.cache) / "legacy-scan"
+        module = load_hook()
+        from unittest import mock
+        patch = mock.patch.object(module.store, "CACHE_DIR", Path(self.cache) / "legacy-scan")
+        patch.start()
+        self.addCleanup(patch.stop)
         rows = Rows().router()
         rows.edit(str(self.folder / "PLAN.md"))
         record = (ROOT / "skills/workflow/scripts/record.py").as_posix()
@@ -1425,7 +1451,7 @@ class ProtectedOperations(ApprovalHookCase):
             "type": "tool_use", "id": "b1", "name": "Bash", "input": {"command":
                 f'python -X utf8 -I "{record}" offer create docs/plans/2026-11-20-other x.json'}}]}})
         rows.write(self.path)
-        self.assertEqual(g.scan(self.path, str(self.repo))["tasks"][-1][0], TASK)
+        self.assertEqual(module.session.scan(self.path, str(self.repo))["tasks"][-1][0], TASK)
 
     def test_installs_and_bulk_deletes_keep_their_safeguards(self):
         self.denied(self.approved(), "installs packages", tool="Bash", data={"command": "npm install left-pad"})
@@ -1564,7 +1590,7 @@ def git(cwd: Path, *args: str):
                    cwd=cwd, check=True, capture_output=True)
 
 
-class ApprovalsStayInTheirWorktree(ApprovalHookCase):
+class ApprovalsStayInTheirWorktree(InProcessMixin, ApprovalHookCase):
     """F4 of docs/plans/2026-11-17-approval-button-unpause: an offer approved in one worktree of a repository never
     authorises a write in another; the session's own worktree works as before."""
 
@@ -1910,24 +1936,27 @@ class OfferRouteNeverUsesLegacyApproval(ApprovalHookCase):
     """T19: offers are decided without phase_gate's approval logic, which serves only inventoried legacy tasks."""
 
     def test_the_offer_route_never_calls_the_legacy_approval_functions(self):
+        """Since 2.16 approval.py loads nothing from phase_gate.py (hooks/lib holds the shared parsing; only run_legacy
+        starts it, as its own process), so the offer route can't reach judge() or approval_problem() and never loads
+        the legacy file in this process."""
         from unittest import mock
         module = load_hook()
-        g = module.gate()
+        self.assertFalse(hasattr(module, "gate"))
 
-        def forbidden(*args, **kwargs):
-            raise AssertionError("the offer route called legacy approval logic")
-        patches = [mock.patch.object(g, name, forbidden)
-                   for name in ("judge", "approval_problem", "small_approval_problem", "approved_write_paths")]
-        patches += [mock.patch.dict(os.environ, {"WORKFLOW_AXA_SETTINGS": str(self.settings),
-                                                 "WORKFLOW_AXA_HOME": str(self.base / "axa-home")})]
-        for patch in patches:
-            patch.start()
-            self.addCleanup(patch.stop)
+        def legacy_loaded() -> set[str]:
+            return {name for name, m in list(sys.modules.items())
+                    if str(getattr(m, "__file__", "") or "").replace("\\", "/").endswith("hooks/phase_gate.py")}
+        before = legacy_loaded()
+        patch = mock.patch.dict(os.environ, {"WORKFLOW_AXA_SETTINGS": str(self.settings),
+                                             "WORKFLOW_AXA_HOME": str(self.base / "axa-home")})
+        patch.start()
+        self.addCleanup(patch.stop)
         approved = self.event(self.presented(), path=self.sessions / "s-unanswered.jsonl")
         self.assertIn("approved offer", module.problem_for(approved))
         rows = self.presented()
         rows.owner("yes")
         self.assertIsNone(module.problem_for(self.event(rows)))
+        self.assertEqual(legacy_loaded(), before)
 
 
 class MissingReadEvidenceRefusesRendering(ApprovalHookCase):
@@ -1939,6 +1968,7 @@ class MissingReadEvidenceRefusesRendering(ApprovalHookCase):
         (plugin / "hooks").mkdir(parents=True)
         for name in ("approval.py", "phase_gate.py", "read_evidence.py"):
             shutil.copy(ROOT / "hooks" / name, plugin / "hooks" / name)
+        shutil.copytree(ROOT / "hooks" / "lib", plugin / "hooks" / "lib", ignore=shutil.ignore_patterns("__pycache__"))
         shutil.copytree(ROOT / "skills", plugin / "skills")
         rows = Rows().router()
         rows.append({"type": "assistant", "uuid": rows.uid(), "message": {"content": [{"type": "tool_use",
@@ -2023,7 +2053,7 @@ class Activation(ApprovalHookCase):
                 self.assertIn("writes pause", out.getvalue())
 
 
-class OfferVisibility(ApprovalHookCase):
+class OfferVisibility(InProcessMixin, ApprovalHookCase):
     """Task docs/plans/2026-11-19-offer-visibility: a colleague's session had every write refused after real
     approvals. One hand-edited offer hid the whole task, the refusal listed other tasks' offers, and an approve click
     on the wrong question was reported as no answer at all."""
@@ -2131,7 +2161,7 @@ class OfferVisibility(ApprovalHookCase):
         self.denied(rows, "its text is not exactly", "--question")
 
 
-class HooqdGitCommitReplay(ApprovalHookCase):
+class HooqdGitCommitReplay(InProcessMixin, ApprovalHookCase):
     """T9 of 2026-11-19-workflow-speed: the Hooqd session needed five tries to commit. Each refused try now gets its
     real reason and the way to present the offer; only the question-tool presentation approved, and still does."""
 
@@ -2239,6 +2269,19 @@ class HooqdGitCommitReplay(ApprovalHookCase):
                              "`record.py offer present docs/plans/2026-11-15-vat 2 --question`",
                              **self.COMMIT)
         self.assertNotIn("Offer #1", reason)
+
+
+
+# Process smoke (2.16): the classes marked InProcessMixin decide in this process (tests/hook_harness.py); these cases
+# of theirs also run as the host starts the hook. Activation, LegacyDispatch, MissingReadEvidenceRefusesRendering and
+# the reused phase_gate cases run as processes throughout.
+PresentationAndAnswersAsProcess = process_smoke(
+    PresentationAndAnswers, ("test_a_shown_offer_and_a_plain_yes_allow_only_the_files_it_lists",
+                             "test_every_fixed_approval_word_counts_and_nothing_else_does"),
+    run_hook=ApprovalHookCase.run_hook)
+ProtectedOperationsAsProcess = process_smoke(
+    ProtectedOperations, ("test_git_writes_need_the_operation_in_an_approved_offer",),
+    run_hook=ApprovalHookCase.run_hook)
 
 
 if __name__ == "__main__":

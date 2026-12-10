@@ -1,0 +1,29 @@
+#!/bin/sh
+# Pre-commit check for workflow-axa: the package validator plus the test modules related to the staged files
+# (tools/quick_check.py --staged runs both). Not enabled by default. To enable it in one clone:
+#     git config core.hooksPath tools/git-hooks
+# and to disable it again:
+#     git config --unset core.hooksPath
+# It checks the working tree, so unstaged edits to staged files count too. It is not the full suite.
+set -eu
+
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+
+py=${PYTHON:-}
+if [ -z "$py" ]; then
+    for candidate in python python3 py; do
+        # Accept only a working Python 3.10+ (on Windows "python3" may be a store stub that only prints a hint).
+        if command -v "$candidate" >/dev/null 2>&1 &&
+            "$candidate" -c 'import sys; sys.exit(sys.version_info < (3, 10))' >/dev/null 2>&1; then
+            py=$candidate
+            break
+        fi
+    done
+fi
+if [ -z "$py" ]; then
+    echo "pre-commit: no Python 3.10+ found; set PYTHON to one, or commit with --no-verify to skip this check" >&2
+    exit 1
+fi
+
+exec "$py" -X utf8 -I tools/quick_check.py --staged

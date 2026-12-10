@@ -2,6 +2,10 @@
 
 Newest first. Each entry says what changed and what a project's own rules must be checked for. `scripts/rules_stamp.py` prints the entries newer than a project's `workflow-axa rules checked` line, so an audit after an update looks only at these.
 
+## 1.9.1 (2.16.0, 2026-12-10)
+
+- CORE.md is the one owner of "Never install anything" and states its two exceptions: the owner's explicit OK in their latest words, or linking an existing install into a worktree. Other files that restated it with different exceptions now point to CORE.md. CORE.md's DESIGN.md sentence is shorter; its meaning is unchanged. **Project action:** none.
+
 ## 1.9.0 (2.9.0-rc.1, 2026-11-16)
 
 - DESIGN.md is now the only module that states the styling rules, with one "What counts as styling" list (stylesheets, `<style>`, `style=""`, Tailwind classes, CSS-in-JS, theme and token files, visual props, JavaScript style mutation). CORE.md, START.md, READINESS.md, IONIC.md and CAPACITOR.md point to it instead of repeating it (this ends the copy CORE.md gained in 1.8.4). Moving the text changed no rule; the CSS switch below is the one change. CAPACITOR.md: native attributes, themes and bridge-driven geometry count as styling. A project's DESIGN.md may add patterns and be stricter, never looser. **Project action:** none; a project rule that copies the CSS rule can point to DESIGN.md instead.

@@ -56,6 +56,13 @@ current session.
 - Validate: `python -X utf8 -I tools/validate.py`. Tests:
   `python -X utf8 -m unittest discover -s tests -p "test_*.py"`.
   Choose targeted checks from tests/README.md first.
+- Fast path: `python -X utf8 -I tools/quick_check.py` (validator plus
+  the tests related to changed files; skips tests of 60 s or more unless
+  `--all-tests`). Full suite in parallel:
+  `python -X utf8 -I tools/run_shards.py`.
+- `tools/verification_summary.py --run --write` refuses uncommitted
+  changes; before committing, the owner may pass `--allow-dirty`, and
+  the record says so.
 - For fixes, reproduce the failure, run targeted regression checks, then
   the wider applicable suite documented in tests/README.md.
 - Keep synthetic test results separate from live-host observations.

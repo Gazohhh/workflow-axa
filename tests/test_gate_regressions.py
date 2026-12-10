@@ -17,6 +17,8 @@ import sys
 import tempfile
 import unittest
 
+import hook_harness
+
 from test_phase_gate_hook import APPROVED, ROUTER, hook_context, hooked, say, sha, skill, tool, user
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,11 +32,13 @@ def tearDownModule():
 
 
 def run_gate(event) -> dict | None:
-    result = subprocess.run([sys.executable, "-X", "utf8", "-I", str(GATE), "--hook-protocol=1"], input=json.dumps(event),
-                            capture_output=True, text=True, encoding="utf-8",
-                            env={**os.environ, "WORKFLOW_AXA_GATE_CACHE": CACHE.name})
-    assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout)["hookSpecificOutput"] if result.stdout.strip() else None
+    """The gate's decision, in this process (tests/hook_harness.py, 2.16); GateProcessSmoke runs real processes."""
+    return hook_harness.run_gate(event, CACHE.name)
+
+
+def run_gate_process(event) -> dict | None:
+    """The gate as the host starts it."""
+    return hook_harness.gate_process(event, CACHE.name, None, GATE)
 
 
 def write_rows(path: Path, rows):
@@ -118,6 +122,8 @@ class PhaseEntryRegressions(GateCase):
         (root / "hooks").mkdir(parents=True)
         for name in ("phase_gate.py", "read_evidence.py"):
             (root / "hooks" / name).write_bytes((ROOT / "hooks" / name).read_bytes())
+        import shutil
+        shutil.copytree(ROOT / "hooks" / "lib", root / "hooks" / "lib", ignore=shutil.ignore_patterns("__pycache__"))
         parser = "skills/rule-maker/scripts/required_reads.py"  # the gate's shared declaration parser (T6)
         (root / parser).parent.mkdir(parents=True)
         (root / parser).write_bytes((ROOT / parser).read_bytes())
@@ -1151,6 +1157,16 @@ class ReplyMarkRegressions(GateCase):
         out = self.fire(rows, "Edit", self.code(), hooks=False)
         self.assertEqual(out and out["permissionDecision"], "deny")
         self.assertIn("changed between its presentation and that answer", out["permissionDecisionReason"])
+
+
+# Process smoke (2.16): these cases also run as the host starts the gate (see tests/hook_harness.py).
+TaskSwitchRegressionsAsProcess = hook_harness.process_smoke(
+    TaskSwitchRegressions, ("test_a_record_of_another_approved_task_does_not_stop_an_edit_task_a_covers",
+                            "test_a_file_outside_both_tasks_is_still_refused"),
+    {f"{__name__}.run_gate": run_gate_process})
+GitFileWritesAsProcess = hook_harness.process_smoke(
+    GitFileWrites, ("test_git_apply_with_a_patch_the_gate_cannot_read_is_refused",),
+    {f"{__name__}.run_gate": run_gate_process})
 
 
 if __name__ == "__main__":

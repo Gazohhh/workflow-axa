@@ -1,0 +1,516 @@
+[
+  {
+    "name": "typed-plain-yes",
+    "transcript": "typed-plain-yes.jsonl",
+    "incident": "owner typed approval: plain",
+    "source": "hooks/approval.py docstring (closed approval forms)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "process"
+  },
+  {
+    "name": "typed-bold-approve",
+    "transcript": "typed-bold-approve.jsonl",
+    "incident": "owner typed approval: bold",
+    "source": "2026-11-12-gate-followups T1 (emphasis ignored)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "typed-approve-in-text-blocks",
+    "transcript": "typed-approve-in-text-blocks.jsonl",
+    "incident": "owner typed approval as content blocks",
+    "source": "hooks/approval.py docstring (closed approval forms)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "typed-typo-aprove",
+    "transcript": "typed-typo-aprove.jsonl",
+    "incident": "owner typed approval: typo",
+    "source": "hooks/approval.py docstring (closed approval forms): a misspelling is not a form",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "not one of the approval forms"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "typed-approve-r1",
+    "transcript": "typed-approve-r1.jsonl",
+    "incident": "owner typed approval naming a plan revision",
+    "source": "hooks/approval.py docstring (closed approval forms): extra words may narrow it",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "not one of the approval forms"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "typed-approve-from-this-summary",
+    "transcript": "typed-approve-from-this-summary.jsonl",
+    "incident": "owner typed the button label after a text presentation",
+    "source": "hooks/approval.py docstring (closed approval forms)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "typed-slash-approve",
+    "transcript": "typed-slash-approve.jsonl",
+    "incident": "slash approve",
+    "source": "hooks/approval.py docstring (closed approval forms)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "typed-yes-other-file",
+    "transcript": "typed-yes-other-file.jsonl",
+    "incident": "approval covers only listed files",
+    "source": "hooks/approval.py docstring (closed approval forms)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/other.ts"
+    },
+    "expect": {
+      "deny": "needs an approved offer that lists src/other.ts"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "typed-yes-question-mark",
+    "transcript": "typed-yes-question-mark.jsonl",
+    "incident": "owner asks a question instead of answering",
+    "source": "phase_gate.control_intent: a question mark is not an instruction",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "not one of the approval forms"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "question-answer-key-without-newline",
+    "transcript": "question-answer-key-without-newline.jsonl",
+    "incident": "question answer keyed without the trailing newline (T3 Code)",
+    "source": "docs/plans/2026-11-27-retro-fixes",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "process"
+  },
+  {
+    "name": "question-answer-key-with-newline",
+    "transcript": "question-answer-key-with-newline.jsonl",
+    "incident": "question answer keyed with the trailing newline",
+    "source": "docs/plans/2026-11-27-retro-fixes",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "question-answer-report-first",
+    "transcript": "question-answer-report-first.jsonl",
+    "incident": "the owner asked for the report first",
+    "source": "hooks/approval.py docstring (closed approval forms)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "review.html first"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "question-answer-other",
+    "transcript": "question-answer-other.jsonl",
+    "incident": "a free-text answer is not an approval",
+    "source": "hooks/approval.py docstring (closed approval forms)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "is not an approval"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "t3-delegate-report-after-approval",
+    "transcript": "t3-delegate-report-after-approval.jsonl",
+    "incident": "T3 delegate report in its 'in child thread' shape after the approval",
+    "source": "docs/plans/2026-11-24-approval-hook-fixes E1",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "process"
+  },
+  {
+    "name": "t3-delegate-report-as-the-answer",
+    "transcript": "t3-delegate-report-as-the-answer.jsonl",
+    "incident": "a delegate report carrying /approve is not the owner's answer",
+    "source": "docs/plans/2026-11-24-approval-hook-fixes E1",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "needs an approved offer"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "t3-agent-sent-yes",
+    "transcript": "t3-agent-sent-yes.jsonl",
+    "incident": "a message another agent sent through T3 cannot approve",
+    "source": "docs/plans/2026-11-27-retro-fixes",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "needs an approved offer"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "t3-agent-sent-stop-and-revoke",
+    "transcript": "t3-agent-sent-stop-and-revoke.jsonl",
+    "incident": "a message another agent sent through T3 cannot stop, withdraw or narrow",
+    "source": "docs/plans/2026-11-27-retro-fixes",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "pasted-fence-stop-after-approval",
+    "transcript": "pasted-fence-stop-after-approval.jsonl",
+    "incident": "pasted fenced output containing stop/only",
+    "source": "tests/test_approval_hook.py fenced-paste cases",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "pasted-fence-approve-is-no-answer",
+    "transcript": "pasted-fence-approve-is-no-answer.jsonl",
+    "incident": "pasted fenced output containing approve is not an approval",
+    "source": "hooks/approval.py docstring (closed approval forms)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "not one of the approval forms"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "fenced-lone-approve-counts",
+    "transcript": "fenced-lone-approve-counts.jsonl",
+    "incident": "a message that is only `approve` in a fence or backticks",
+    "source": "approval.LABEL_EDGES strips backticks and quotes around a typed label; the owner still typed approve",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "pasted-fence-do-not-implement-after-approval",
+    "transcript": "pasted-fence-do-not-implement-after-approval.jsonl",
+    "incident": "pasted fenced output containing a pause phrase",
+    "source": "decide() ignores fenced text for narrowing (QUOTED)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "handbacks-before-the-answer",
+    "transcript": "handbacks-before-the-answer.jsonl",
+    "incident": "60 subagent hand-backs and reply marks between the presentation and the owner's yes",
+    "source": "docs/plans/2026-11-24-approval-hook-fixes E3; phase_gate.feed reply-mark note",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "handbacks-after-the-approval",
+    "transcript": "handbacks-after-the-approval.jsonl",
+    "incident": "60 subagent hand-backs (stop/only words) and reply marks after the approval",
+    "source": "docs/plans/2026-11-24-approval-hook-fixes E3",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "process"
+  },
+  {
+    "name": "task-notification-after-approval",
+    "transcript": "task-notification-after-approval.jsonl",
+    "incident": "task notification after the approval",
+    "source": "docs/plans/2026-11-24-approval-hook-fixes E3",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "pause-then-button-approval",
+    "transcript": "pause-then-button-approval.jsonl",
+    "incident": "pause, then the approve button",
+    "source": "docs/plans/2026-11-17-approval-button-unpause E1",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "process"
+  },
+  {
+    "name": "pause-then-slash-approve",
+    "transcript": "pause-then-slash-approve.jsonl",
+    "incident": "pause, then /approve N to the open presentation",
+    "source": "docs/plans/2026-11-17-approval-button-unpause V2",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "pause-then-typed-approve",
+    "transcript": "pause-then-typed-approve.jsonl",
+    "incident": "pause, then typed approve",
+    "source": "docs/plans/2026-11-17-approval-button-unpause E2",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "pause-then-bold-approve",
+    "transcript": "pause-then-bold-approve.jsonl",
+    "incident": "pause, then bold approve",
+    "source": "docs/plans/2026-11-17-approval-button-unpause E2; emphasis ignored for approval",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "pause-then-other-answer-stays-paused",
+    "transcript": "pause-then-other-answer-stays-paused.jsonl",
+    "incident": "pause, then a non-approval answer",
+    "source": "docs/plans/2026-11-17-approval-button-unpause",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "stopped the work"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "stop-after-approval",
+    "transcript": "stop-after-approval.jsonl",
+    "incident": "the owner stops after approving",
+    "source": "hooks/approval.py docstring (closed approval forms)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "stopped the work"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "stop-then-continue",
+    "transcript": "stop-then-continue.jsonl",
+    "incident": "the owner stops, then continues",
+    "source": "hooks/approval.py docstring (closed approval forms)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "owner-withdraws",
+    "transcript": "owner-withdraws.jsonl",
+    "incident": "withdrawal by the owner",
+    "source": "hooks/approval.py docstring (closed approval forms)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "withdraws it"
+    },
+    "runner": "process"
+  },
+  {
+    "name": "owner-narrows",
+    "transcript": "owner-narrows.jsonl",
+    "incident": "narrowing by the owner",
+    "source": "hooks/approval.py docstring (closed approval forms)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "may narrow it"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "owner-queued-withdrawal",
+    "transcript": "owner-queued-withdrawal.jsonl",
+    "incident": "withdrawal typed by the owner while the agent worked (queued_command)",
+    "source": "phase_gate.queued_text (Putten, 2026-11-07)",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "withdraws it"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "peer-withdrawal-ignored",
+    "transcript": "peer-withdrawal-ignored.jsonl",
+    "incident": "withdrawal in a subagent hand-back",
+    "source": "phase_gate.queued_text",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "sidechain-withdrawal-ignored",
+    "transcript": "sidechain-withdrawal-ignored.jsonl",
+    "incident": "withdrawal inside a subagent's own transcript rows (isSidechain)",
+    "source": "phase_gate.user_text",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "delegate-withdrawal-ignored",
+    "transcript": "delegate-withdrawal-ignored.jsonl",
+    "incident": "withdrawal inside a T3 delegate report",
+    "source": "docs/plans/2026-11-24-approval-hook-fixes E1",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": "allow",
+    "runner": "in-process"
+  },
+  {
+    "name": "owner-quoting-a-delegate-still-speaks",
+    "transcript": "owner-quoting-a-delegate-still-speaks.jsonl",
+    "incident": "the owner quoting a delegate report still speaks",
+    "source": "docs/plans/2026-11-24-approval-hook-fixes",
+    "call": {
+      "tool": "Edit",
+      "file": "src/vat.ts"
+    },
+    "expect": {
+      "deny": "withdraws it"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "powershell-pipeline-remove-item",
+    "transcript": "powershell-pipeline-remove-item.jsonl",
+    "incident": "PowerShell pipeline into Remove-Item with no approval",
+    "source": "docs/RULE-CONTRACTS.md C-SAFE-2 (deny by default)",
+    "call": {
+      "tool": "PowerShell",
+      "command": "Get-ChildItem src | Remove-Item"
+    },
+    "expect": {
+      "deny": "can't place this write"
+    },
+    "runner": "in-process"
+  },
+  {
+    "name": "bash-xargs-rm",
+    "transcript": "bash-xargs-rm.jsonl",
+    "incident": "the Bash twin of the pipeline delete",
+    "source": "docs/RULE-CONTRACTS.md C-SAFE-2",
+    "call": {
+      "tool": "Bash",
+      "command": "ls src | xargs rm"
+    },
+    "expect": {
+      "deny": "can't place this write"
+    },
+    "runner": "in-process"
+  }
+]

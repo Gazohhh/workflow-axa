@@ -164,7 +164,8 @@ class ConditionalGuidanceTests(unittest.TestCase):
         rows = [fixtures.skill('workflow-specify'), fixtures.tool('Write', file_path='docs/plans/x/report.json',
                 content=json.dumps({'screen_change': 'not-needed'}))]
         missing = self.missing(rows)['workflow-specify']
-        self.assertIn('codebase-map/TASK-REPORT.md', missing)
+        # TASK-REPORT.md left specify's list (audit 2026-12): it is a report guide, checked when the report renders
+        self.assertIn('workflow/WRITING.md', missing)
         self.assertFalse(any('ui-design/' in name or 'UI-FLOW' in name or name.endswith('/DESIGN.md') for name in missing))
 
     def test_visible_ui_still_requires_its_guidance(self):

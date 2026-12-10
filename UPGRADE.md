@@ -1,4 +1,19 @@
-# Upgrade to workflow-axa 2.15.0
+# Upgrade to workflow-axa 2.16.0
+
+## Upgrade to 2.16.0 (from 2.15.0)
+
+No migration of task records or offers. Update the plugin (`claude plugin marketplace update gazohhh`, `claude plugin update workflow-axa@gazohhh`) and replace the Codex skill copies from the release ZIP, then start new sessions: `hooks/approval.py`, `hooks/phase_gate.py` and `hooks/duplicate_skills.py` changed, and a running session keeps the old ones until it restarts. What you will notice:
+
+- **A shell write the hook can't place is refused** in a workflow session. Write each destination as an explicit path, use the Edit or Write tool, or add `run: <the exact command>` to the offer's operations and approve the offer.
+- **A checker crash or timeout refuses** instead of allowing. The refusal and the error are in `~/.workflow-axa/hook.log`, and the next session start lists recent hook errors.
+- **Owner-only commands are refused in workflow sessions:** `activate_rules.py --apply`, `global_policy.py --apply`, `verification_summary.py --write` and `legacy_inventory.py --apply`. Run them yourself.
+- **A resumed session names its task once.** An approval counts only for sessions working on that offer's task.
+- **Globs:** `src/**` no longer covers the folder `src` itself. List `src/` in the offer when the folder must change.
+- **plan-review, interrogate, spar and the Inspect route refuse project writes;** wait-what refuses every write until your next message.
+- **`record.py offer create` needs the agreement** recorded in the task's PLAN.md (agreed, waived, legacy or not required) and refuses otherwise.
+- **New files in `~/.workflow-axa/`:** `hook-key` (the per-user key that signs hook caches; deleting it only makes the hooks rebuild their caches) and `hook.log` (rotated at 1 MB; set `WORKFLOW_AXA_HOOK_LOG` for another path). The first hook call after the update reads each transcript once in full.
+
+**Rules 1.9.1.** Replace the whole `skills/rule-maker/rules/` folder. CORE.md now owns "Never install anything" with its two exceptions; the other files point to it. No rule changed meaning (rules CHANGES.md 1.9.1). **Project action:** none.
 
 ## Upgrade to 2.15.0 (from 2.14.0)
 
@@ -387,71 +402,11 @@ tracker-related skill or rewrite an existing project glossary layout.
 
 #### 3. Check files without changing them
 
-Historical: removed in 2.8.0-rc.37.
-
-Python 3.10+ is sufficient; no Python dependencies, network, credentials or Git are used
-by the checker. Supply the actual collection root or installed skill roots discovered
-in your host. It supports a nested collection and flat skill directories. Include all
-relevant **active** roots when checking duplicates; do not scan the entire home folder or
-all historical plugin caches. An omitted root cannot be checked.
-
-From the extracted workflow package root, with the actual path substituted:
-
-```powershell
-python -X utf8 skills/workflow/scripts/check_specialists.py --root "C:\Path\To\Installed\MattSkills" --profile collection
-```
-
-For a standalone skill copy, use the same `scripts/check_specialists.py` relative to that
-skill directory. To check only the routes needed for the next phase:
-
-```powershell
-python -X utf8 skills/workflow/scripts/check_specialists.py --root "C:\Path\To\Installed\MattSkills" --only research diagnosing-bugs
-```
-
-`--profile routed` checks 11 automatic Matt routes; `collection` checks the 27 historically recorded Matt names. Local visualization files are validated with the package, not as external specialists.
-Repeat `--root` for separate active roots. Overlapping roots pointing to the same physical
-files are deduplicated; two physical copies of the same name are reported as ambiguous.
-The host inventory must still identify whether two aliases point to one physical copy.
-
-Exit **0** means the requested disk checks passed; **1** means a missing, ambiguous,
-incomplete, changed or policy-mismatched entry; **2** means an input/read error.
-It checks declared names, invocation flags, known required files and full-tree fingerprints.
-It is not a complete YAML parser or a comprehensive validator of all upstream references.
-A detected malformed file is reported rather than treated as an available skill.
-
-**ON_DISK is not READY.** Separately verify the actual host-loaded identifier, source,
-enabled state, model-invocation permission, required tools and a real smoke invocation.
-An unrelated skill called `research` can pass name-based disk inspection; verify its
-origin with the host/install record. The checker cannot certify source authenticity,
-access to tools, correct invocation or model obedience. Record these distinctions.
+Historical: removed in 2.8.0-rc.37. The disk checker this step ran, `check_specialists.py`, and its `specialists.json` catalog no longer ship, so its commands are gone from this guide ("What changed in 2.8.0-rc.37" above). The distinction it taught still holds: a skill found on disk is not ready until the host shows its identifier, source, enabled state, model-invocation permission and a real smoke invocation.
 
 #### 4. Review and freeze the local baseline
 
-Historical: removed in 2.8.0-rc.37.
-
-At approved setup, capture a report to a private local path. PowerShell example:
-
-```powershell
-python -X utf8 skills/workflow/scripts/check_specialists.py --root "C:\Path\To\Installed\MattSkills" --json | Set-Content -Encoding utf8 "C:\Path\To\Private\inventory.json"
-```
-
-Choose an existing parent directory and a new report filename; the shell redirection
-writes that file. The checker itself never saves or installs anything. Report paths can
-contain usernames; sanitize paths before sharing. Inspect all statuses, source provenance,
-content and runtime smoke results, then record the team's approval of that snapshot.
-Generating a report does not approve it. Preserve an earlier approved baseline.
-
-Before resuming after a host switch or collection update:
-
-```powershell
-python -X utf8 skills/workflow/scripts/check_specialists.py --root "C:\Path\To\Installed\MattSkills" --only research diagnosing-bugs --baseline "C:\Path\To\Private\approved-inventory.json"
-```
-
-Changed content blocks automatic reuse of the affected route until reviewed; new file
-names and supporting-file changes count. Hashes are byte-sensitive, so line-ending
-changes also need review. A content match does not prove current host availability.
-Review new upstream skills intentionally before adding routes/catalog entries; do
-not silently accept `latest` or invent an upstream commit hash from a version string.
+Historical: removed in 2.8.0-rc.37, with the checker above. A baseline file saved for it stays in its private location; nothing in the package reads it. Optional external specialists are named in `skills/workflow/SPECIALISTS.md` and checked only when a step needs one.
 
 #### 5. Run a runtime smoke test, then normal tasks
 

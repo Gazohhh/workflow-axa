@@ -16,7 +16,7 @@ A task follows the user's goal, not the chat, date or `/workflow` call. A relate
 | Clear extension of the active task | Keep the folder; add the requirement as a proposed revision; reopen only what it affects. |
 | Related task is complete | Unless the user said which, `workflow-clarify` asks "new revision of it or separate task?" with its first questions. |
 | The task's checkpoint names another worktree than the current one | Stop and ask which worktree is meant; write nothing here. |
-| A fresh worktree has no installed dependencies (no `node_modules`, `vendor`) | Never install on your own. When dependencies are missing, read [WORKTREE-DEPENDENCIES.md](WORKTREE-DEPENDENCIES.md) before you ask. |
+| A fresh worktree has no installed dependencies (no `node_modules`, `vendor`) | Installs follow "Never install anything" in `../rule-maker/rules/CORE.md`. When dependencies are missing, read [WORKTREE-DEPENDENCIES.md](WORKTREE-DEPENDENCIES.md) before you ask. |
 | No relevant record, or user asks for separate work | Create the project's established location, else `docs/plans/YYYY-MM-DD-<slug>/`. |
 | Location unreadable or ownership contested | Say so and ask. Unreadable is not "no match". |
 
@@ -59,7 +59,7 @@ Leave out what doesn't apply; write `unknown` rather than inventing. `workflow/S
 
 ## Goal and acceptance
 ## Baseline before this change
-<Per check: exact command, working directory, commit plus diff hash, environment (OS, runtime and tool versions), and each failing test's name with its first error line. Reuse it only while all of these still match (`scripts/baseline_state.py record` when it runs, `check` before reuse); otherwise run it again.>
+<One full baseline per task, run before the first change. Per check: exact command, working directory, commit plus diff hash, environment (OS, runtime and tool versions), whether it is a slow suite (e2e, browser, device), and each failing test's name with its first error line (`scripts/baseline_state.py record` when it runs). For comparing failures by test name the baseline stays valid after this task's own changes, as long as the environment and base commit are unchanged: when `check` names only the diff, and the diff is this task's own work, reuse it; a changed environment or base commit, or a check that never ran on the base, needs a new baseline.>
 ## Approach and scope
 ## Agreement
 <Agreement: behavior, journeys, scope, exclusions, acceptance, assumptions; the user's answer and date.>

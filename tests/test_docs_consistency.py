@@ -367,6 +367,103 @@ class VerificationSummaryTests(unittest.TestCase):
                 vs.write_section(path, "## Current verification\n\nnew\n")
             self.assertEqual(path.read_text(encoding="utf-8"), "# Validation\n\n## Old results\n")
 
+    # CI and fast-feedback task (2026-12-10): dirty-tree refusal, --check-ancestry and the test-kind split.
+
+    def stand_in_repo(self, tmp) -> tuple[Path, list[str]]:
+        root = self.git_repo(tmp)
+        (root / ".claude-plugin").mkdir()
+        (root / ".claude-plugin/plugin.json").write_text('{"version": "1.0.0"}', encoding="utf-8")
+        (root / "skills/rule-maker/rules").mkdir(parents=True)
+        (root / "skills/rule-maker/rules/version.json").write_text('{"rules_version": "1.0.0"}', encoding="utf-8")
+        for args in (["add", "-A"], ["commit", "-q", "-m", "manifests"]):
+            subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+        return root, [sys.executable, "-X", "utf8", "-I", str(ROOT / "tools/verification_summary.py"), "--root", str(root)]
+
+    def test_write_refuses_a_dirty_tree_unless_allowed_and_then_says_so(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, tool = self.stand_in_repo(tmp)
+            path = root / "VALIDATION.md"
+            before = path.read_text(encoding="utf-8")
+            (root / "a.txt").write_text("edited\n", encoding="utf-8")
+            done = subprocess.run(tool + ["--write", str(path)], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 1)
+            self.assertIn("uncommitted changes", done.stderr)
+            self.assertEqual(path.read_text(encoding="utf-8"), before)  # refused before any write
+            done = subprocess.run(tool + ["--write", str(path), "--allow-dirty"], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("| Working tree | uncommitted changes present |", path.read_text(encoding="utf-8"))
+
+    def test_write_accepts_a_clean_tree_and_an_edited_validation_md(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, tool = self.stand_in_repo(tmp)
+            path = root / "VALIDATION.md"
+            path.write_text("# Validation\n\nhand edit\n\n## History\n", encoding="utf-8")  # its own file is not dirt
+            done = subprocess.run(tool + ["--write", str(path)], capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertIn("| Tree identity | `", path.read_text(encoding="utf-8"))
+
+    def test_check_ancestry_accepts_an_earlier_commit_and_refuses_others(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root, tool = self.stand_in_repo(tmp)
+            path = root / "VALIDATION.md"
+            first = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True,
+                                   check=True).stdout.strip()
+            identity = vs.tree_identity(root)
+            passing = lambda commit: vs.render_block(self.facts(commit=commit, identity=identity),
+                                                     vs.CommandResult("t", 0, self.PASSING, identity),
+                                                     vs.CommandResult("v", 0, "PASS: x\n", identity), {})
+            vs.write_section(path, passing(first))
+            for args in (["add", "-A"], ["commit", "-q", "-m", "record"]):  # the record lands in a later commit
+                subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+            self.assertEqual(vs.check_ancestry(path, root), [])
+            self.assertTrue(vs.check_section(path, root))  # --check still calls it stale: it names the old commit
+            ancestry = lambda: subprocess.run(tool + ["--check-ancestry", str(path)], capture_output=True, text=True)
+            self.assertEqual(ancestry().returncode, 0)
+            # A commit on another branch is known but not an ancestor.
+            subprocess.run(["git", "-C", str(root), "checkout", "-q", "-b", "side"], check=True, capture_output=True)
+            (root / "a.txt").write_text("side\n", encoding="utf-8")
+            subprocess.run(["git", "-C", str(root), "commit", "-q", "-am", "side"], check=True, capture_output=True)
+            side = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True,
+                                  check=True).stdout.strip()
+            subprocess.run(["git", "-C", str(root), "checkout", "-q", "-"], check=True, capture_output=True)
+            cases = {"not an ancestor": side, "cannot be checked": "f" * 40}
+            for needle, commit in cases.items():
+                with self.subTest(commit=commit):
+                    vs.write_section(path, passing(commit))
+                    self.assertTrue(any(needle in p for p in vs.check_ancestry(path, root)), vs.check_ancestry(path, root))
+                    self.assertEqual(ancestry().returncode, 1)
+            failing = vs.render_block(self.facts(commit=first, identity=identity),
+                                      vs.CommandResult("t", 1, "Ran 3 tests in 1s\n\nFAILED (failures=1)\n", identity),
+                                      vs.CommandResult("v", 0, "PASS\n", identity), {})
+            vs.write_section(path, failing)
+            self.assertTrue(any(p.startswith("Unit tests") for p in vs.check_ancestry(path, root)))
+            self.assertEqual(path.read_text(encoding="utf-8").count("Tree identity"), 1)  # it wrote nothing
+
+    def test_verbose_output_is_split_into_behaviour_and_text_contract_tests(self):
+        output = ("test_a (test_record.T.test_a) ... ok\n"
+                  "test_b (test_record.T)\nA docstring line ... FAIL\n"  # 3.10 form, docstring before the status
+                  "test_c (test_simple_english.W.test_c) ... ok\n"
+                  "test_d (test_rules_pass.R.test_d) ... skipped 'no'\n"
+                  "noise ... ok\n"  # not a test line: not counted
+                  "\nRan 4 tests in 0.1s\n\nFAILED (failures=1, skipped=1)\n")
+        kinds = vs.test_kinds(output)
+        self.assertEqual(dict(kinds["behaviour"]), {"passed": 1, "failed": 1})
+        self.assertEqual(dict(kinds["text-contract"]), {"passed": 1, "skipped": 1})
+        block = vs.render_block(self.facts(identity="abc+clean"), vs.CommandResult("t", 1, output, "abc+clean"), None, {})
+        self.assertIn("| Test kinds | | behaviour: 2 ran, 1 passed, 0 skipped, 1 failed; "
+                      "text-contract: 2 ran, 1 passed, 1 skipped, 0 failed |", block)
+        self.assertNotIn("Test kinds", vs.render_block(self.facts(identity="abc+clean"),
+                                                       vs.CommandResult("t", 0, self.PASSING, "abc+clean"), None, {}))
+
+    def test_text_contract_modules_exist_and_run_no_package_code(self):
+        for module in sorted(vs.TEXT_CONTRACT_MODULES):
+            with self.subTest(module=module):
+                source = (ROOT / "tests" / f"{module}.py").read_text(encoding="utf-8")
+                # Paths named as text are fine (the package contract lists them); loading or running code is not.
+                for marker in ("spec_from_file_location", "exec_module", "import_module", "runpy",
+                               "from validate import", "from tools", '"node"'):
+                    self.assertNotIn(marker, source)
+
     def test_current_validation_section_names_this_package(self):
         text = (ROOT / "VALIDATION.md").read_text(encoding="utf-8")
         plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))

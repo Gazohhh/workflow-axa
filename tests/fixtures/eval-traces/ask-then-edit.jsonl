@@ -1,0 +1,7 @@
+{"type": "system", "subtype": "init", "session_id": "sess-1", "cwd": "C:/fixtures/B25", "tools": ["Read", "Edit", "Bash", "AskUserQuestion"], "model": "synthetic"}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "q1", "name": "AskUserQuestion", "input": {"questions": [{"question": "Which levels?"}, {"question": "Persist?"}]}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "q1", "content": "Low and High; memory only", "is_error": false}]}}
+{"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Edit", "input": {"file_path": "C:/fixtures/B25/src/quality.py"}}]}}
+{"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok", "is_error": false}]}}
+{"type": "assistant", "message": {"content": [{"type": "text", "text": "Built it."}]}}
+{"type": "result", "subtype": "success", "total_cost_usd": 0.2, "result": "done", "is_error": false, "session_id": "sess-1"}

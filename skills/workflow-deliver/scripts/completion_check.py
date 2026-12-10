@@ -24,10 +24,18 @@ The review result is one FINDINGS.md line per review:
 
 For each snapshot the latest such line counts; only `passed` covers it, and a self-review is named as such.
 `check` exits 1 listing what isn't covered, and 2 when it can't decide (no baseline, no git).
+
+`check` also prints a warning section, never blocking and never changing the exit code, when this task's diff of a
+test file (against the base) may weaken a test: a removed or rewritten assertion (`assert…`, `self.assert…(`,
+`expect(`; one whose only change is a number is judged by its tolerance instead), an added skip, xfail or focus marker (`@unittest.skip`, `expectedFailure`, `skipTest`,
+`pytest.mark.skip`/`xfail`, `pytest.skip(`, `it.skip`, `test.skip`, `describe.skip`, `.only(`, `xit(`), a
+loosened numeric tolerance (`places`, `delta`, `rel_tol`, `abs_tol`, `rel`, `abs`, `atol`, `rtol`, `tolerance`,
+`epsilon`, `toBeCloseTo(x, n)`) or a deleted test file. It reads lines, not meaning: review each one.
 """
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -41,6 +49,18 @@ RECORD = "completion.json"
 EXCLUDED = ("docs/plans/", ".artifacts/")
 REVIEW = re.compile(r"^\s*[-*]\s*Review\s+(S\d+):\s*(.+?)\s+\((independent|self)\)\s+(passed|failed|pending)\b",
                     re.M | re.I)
+
+
+TEST_FILE = re.compile(r"(?:^|/)(?:tests?|__tests__|spec|specs)/|(?:^|/)test_[^/]*\.py$|_test\.(?:py|go)$|"
+                       r"\.(?:test|spec)\.[cm]?[jt]sx?$|Tests?\.(?:cs|java|kt)$", re.I)
+ASSERTION = re.compile(r"^\s*(?:assert\b|(?:self\.|this\.)?assert\w*\s*\(|.*\bexpect\s*\()")
+SKIP_MARKER = re.compile(r"@unittest\.skip|\bexpectedFailure\b|\bskipTest\s*\(|pytest\.mark\.(?:skip|xfail)|"
+                         r"pytest\.(?:skip|xfail)\s*\(|\b(?:it|test|describe|context)\.(?:skip|only|todo)\b|"
+                         r"\.only\s*\(|\bx(?:it|describe|test)\s*\(")
+TOLERANCE = re.compile(r"\b(places|delta|rel_tol|abs_tol|rel|abs|atol|rtol|tol|tolerance|epsilon|eps)\s*[=:]\s*"
+                       r"([0-9][0-9_]*(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)")
+CLOSE_TO = re.compile(r"toBeCloseTo\s*\([^,()]*(?:\([^()]*\))?[^,()]*,\s*(\d+)")
+DIGITS_TIGHTEN = {"places", "toBeCloseTo"}  # more digits is stricter; for the rest a bigger number is looser
 
 
 class Unknown(Exception):
@@ -101,28 +121,37 @@ def since(root: Path, base: str) -> set[str]:
     return out
 
 
+def _load_task_lock():
+    """The lock shared with record.py, from the sibling workflow skill (installed beside this one)."""
+    path = Path(__file__).resolve().parents[2] / "workflow" / "scripts" / "task_lock.py"
+    spec = importlib.util.spec_from_file_location("workflow_task_lock", path)
+    if spec is None or not path.is_file():
+        return None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+task_lock = _load_task_lock()
+
+
 @contextmanager
 def locked(task: Path, wait: float = 10.0):
     """One writer at a time per task: every read-validate-write of the record holds this lock."""
     lock = task / (RECORD + ".lock")
-    deadline = time.monotonic() + wait
-    while True:
-        try:
-            os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY))
-            break
-        except FileExistsError:
-            if time.monotonic() > deadline:
-                raise Unknown(f"{lock} is held by another call; retry, or remove it if no call is running")
-            time.sleep(0.05)
-        except OSError as exc:
-            raise Unknown(f"can't lock {task} ({exc})")
+    if task_lock is None:
+        raise Unknown("the workflow skill's scripts/task_lock.py is missing; install the whole workflow-axa package")
+    token = task_lock.new_token()
+    try:
+        task_lock.acquire(lock, token, wait=wait)
+    except task_lock.Busy:
+        raise Unknown(f"{lock} is held by another call; retry, or remove it if no call is running") from None
+    except OSError as exc:
+        raise Unknown(f"can't lock {task} ({exc})") from None
     try:
         yield
     finally:
-        try:
-            os.remove(lock)
-        except OSError:
-            pass
+        task_lock.release(lock, token)
 
 
 def load(task: Path) -> dict:
@@ -275,6 +304,66 @@ def check(root: Path, task: Path) -> tuple[list[str], list[str]]:
     return problems, notes
 
 
+def _tolerances(line: str) -> dict[str, float]:
+    found = {name: float(value.replace("_", "")) for name, value in TOLERANCE.findall(line)}
+    closer = CLOSE_TO.search(line)
+    if closer:
+        found["toBeCloseTo"] = float(closer[1])
+    return found
+
+
+def _shape(line: str) -> str:
+    return re.sub(r"[0-9][0-9_.eE+-]*", "#", line.strip())
+
+
+def weakening(root: Path, task: Path) -> list[str]:
+    """Warnings about this task's test diffs (see the module text). Never raises Unknown: a diff it can't read
+    becomes a warning of its own."""
+    try:
+        data = load(task)
+        changes = task_changes(root, data)
+    except (Unknown, OSError, ValueError) as exc:
+        return [f"the test-weakening check was skipped ({exc})"]
+    out = []
+    for rel, current in changes.items():
+        if not TEST_FILE.search(rel):
+            continue
+        if current == "deleted":
+            out.append(f"{rel}: test file deleted")
+            continue
+        try:
+            diff = git(root, "diff", "--no-color", "--no-ext-diff", "-U0", data["base"], "--", rel)
+            if not diff.strip() and not git(root, "ls-files", "--", rel).strip():  # untracked: every line is added
+                text = (root / rel).read_text(encoding="utf-8", errors="replace")
+                diff = "".join("+" + line + "\n" for line in text.splitlines())
+        except (Unknown, OSError) as exc:
+            out.append(f"{rel}: its diff can't be read ({exc})")
+            continue
+        removed = [line[1:] for line in diff.splitlines() if line.startswith("-") and not line.startswith("---")]
+        added = [line[1:] for line in diff.splitlines() if line.startswith("+") and not line.startswith("+++")]
+        kept = {_shape(line) for line in added}  # the same line with other numbers is a change, judged below
+        for line in removed:
+            if ASSERTION.match(line) and _shape(line) not in kept:
+                out.append(f"{rel}: assertion removed or changed: {line.strip()[:120]}")
+        before = {line.strip() for line in removed}
+        for line in added:
+            if SKIP_MARKER.search(line) and line.strip() not in before:
+                out.append(f"{rel}: skip, xfail or focus marker added: {line.strip()[:120]}")
+        shapes = {}
+        for line in removed:
+            shapes.setdefault(_shape(line), []).append(line)
+        for line in added:
+            new = _tolerances(line)
+            for old_line in shapes.get(_shape(line), []):
+                old = _tolerances(old_line)
+                for name in new.keys() & old.keys():
+                    looser = new[name] < old[name] if name in DIGITS_TIGHTEN else new[name] > old[name]
+                    if looser:
+                        out.append(f"{rel}: tolerance loosened ({name} {old[name]:g} -> {new[name]:g}): "
+                                   f"{line.strip()[:120]}")
+    return out
+
+
 def main(argv: list[str]) -> int:
     if len(argv) < 3 or argv[0] not in ("baseline", "snapshot", "check", "rebaseline"):
         print(__doc__)
@@ -313,6 +402,11 @@ def main(argv: list[str]) -> int:
                 print(f"note: {line}")
             for line in problems:
                 print(f"not covered: {line}")
+            warnings = weakening(root, task)
+            if warnings:  # never blocking: the exit code stays what coverage decides
+                print("warning: possible test weakening in this task's diff (not blocking; check each line):")
+                for line in warnings:
+                    print(f"warning: {line}")
             if problems:
                 return 1
             print("every change of this task was reviewed in its current form")

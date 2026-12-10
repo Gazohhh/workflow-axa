@@ -217,24 +217,27 @@ class RecordSafetyTests(unittest.TestCase):
         self.assertTrue(link.is_symlink())
         self.assertEqual(target.read_bytes(), b"# T\n- A: 2\n")
 
-    def test_parallel_appends_lose_nothing(self):
-        findings = self.write("FINDINGS.md", b"# F\n")
+    def parallel_appends(self, count):
+        """Start `count` record.py appends on one FINDINGS.md at once; check every outcome and the leftovers."""
+        findings = self.dir / "FINDINGS.md"
+        findings.write_bytes(b"# F\n")
         procs = []
         try:
-            for _ in range(8):
+            for _ in range(count):
                 procs.append(subprocess.Popen(
                     [sys.executable, "-X", "utf8", "-I", str(SCRIPT), "append", str(findings), "-"],
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE))
             # A worker can refuse the lock before reading stdin. communicate handles
             # that closed pipe while retaining the actual exit status and diagnostics.
-            with ThreadPoolExecutor(max_workers=8) as workers:
-                pending = [workers.submit(proc.communicate, f"entry-{number}\n".encode(), timeout=60)
+            with ThreadPoolExecutor(max_workers=count) as workers:
+                pending = [workers.submit(proc.communicate, f"entry-{number}\n".encode(), timeout=120)
                            for number, proc in enumerate(procs)]
                 results = [future.result() for future in pending]
             codes = [proc.returncode for proc in procs]
             for code, (stdout, stderr) in zip(codes, results):
                 self.assertIn(code, (0, 1), (stdout, stderr))
                 self.assertEqual(stderr, b'')
+                self.assertNotIn(b'NOTE: could not remove', stdout)
                 if code == 1:
                     self.assertIn(b'BLOCKED:', stdout)
                     self.assertIn(b'is being changed by another writer', stdout)
@@ -244,10 +247,84 @@ class RecordSafetyTests(unittest.TestCase):
                     proc.kill()
                 proc.communicate(timeout=10)
         text = findings.read_text(encoding="utf-8")
-        written = {n for n in range(8) if f"entry-{n}" in text}
+        written = {n for n in range(count) if f"entry-{n}\n" in text}
         self.assertEqual(written, {n for n, code in enumerate(codes) if code == 0})
+        self.assertEqual(text.count("entry-"), len(written))  # each success appended exactly once
         self.assertTrue(written)
         self.assertEqual(self.leftovers("FINDINGS.md"), [])
+
+    def test_parallel_appends_lose_nothing(self):
+        self.parallel_appends(8)
+
+    def test_many_parallel_appends_leave_no_lock_behind(self):
+        # The old lock left FINDINGS.md.lock about 1 run in 30 at 8 writers: a rival's read of the lock made the
+        # holder's delete fail on Windows (a sharing violation) and the error was swallowed. 40 writers, 4 rounds.
+        for round_number in range(4):
+            with self.subTest(round=round_number):
+                self.parallel_appends(40)
+
+    def test_release_retries_a_sharing_violation(self):
+        rec = load_record_module()
+        lock = self.dir / "PLAN.md.lock"
+        token = rec.task_lock.new_token()
+        rec.task_lock.acquire(lock, token)
+        real_unlink = Path.unlink
+        refusals = []
+
+        def busy_twice(path, *args, **kwargs):
+            if Path(path) == lock and len(refusals) < 2:
+                refusals.append(path)
+                raise PermissionError(13, "The process cannot access the file because it is being used by "
+                                          "another process", str(path))
+            return real_unlink(path, *args, **kwargs)
+
+        # transient() is true only on Windows; here it is made true everywhere so the retry is tested on any system.
+        with mock.patch.object(Path, "unlink", busy_twice), \
+                mock.patch.object(rec.task_lock, "transient", lambda exc: isinstance(exc, PermissionError)):
+            self.assertTrue(rec.task_lock.release(lock, token))
+        self.assertEqual(len(refusals), 2)
+        self.assertFalse(lock.exists())
+
+    def test_a_persistent_release_failure_is_reported_not_hidden(self):
+        plan = self.write("PLAN.md", b"# T\n- A: 1\n")
+        rec = load_record_module()
+        real_unlink = Path.unlink
+
+        def always_refused(path, *args, **kwargs):
+            if Path(path).name == "PLAN.md.lock":
+                raise PermissionError(13, "Access is denied", str(path))
+            return real_unlink(path, *args, **kwargs)
+
+        with mock.patch.object(Path, "unlink", always_refused), \
+                mock.patch.object(rec.task_lock, "TRANSIENT_TRIES", 3):
+            code, out = run_in_process(rec, "set-line", plan, "- A:", "- A: 2")
+        self.assertEqual(code, 0, out)
+        self.assertIn("NOTE: could not remove PLAN.md.lock", out)
+        self.assertEqual(plan.read_bytes(), b"# T\n- A: 2\n")
+
+    @unittest.skipUnless(os.name == "nt", "Windows sharing violations")
+    def test_release_waits_out_a_rival_reading_the_lock(self):
+        # The real cause of the leftover lock: Python opens files without FILE_SHARE_DELETE, so while a rival
+        # reads the lock, the holder's delete fails. The release must wait for the read to end.
+        rec = load_record_module()
+        lock = self.dir / "PLAN.md.lock"
+        token = rec.task_lock.new_token()
+        rec.task_lock.acquire(lock, token)
+        rival = open(lock, "rb")
+        try:
+            with self.assertRaises(PermissionError):
+                os.remove(lock)  # the sharing violation itself
+        except AssertionError:
+            rival.close()
+            self.skipTest("this file system allows deleting an open file")
+        timer = __import__("threading").Timer(0.2, rival.close)
+        timer.start()
+        try:
+            self.assertTrue(rec.task_lock.release(lock, token))
+        finally:
+            timer.join()
+            rival.close()
+        self.assertFalse(lock.exists())
 
     # 3. new creates exclusively
     def test_new_refuses_a_file_that_appears_during_the_call(self):

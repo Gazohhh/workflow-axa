@@ -7,11 +7,16 @@ usage: python -X utf8 -I baseline_state.py record "<command>" <record-file>
 The inputs are the exact check command, working directory, commit, a hash of the local diff (staged, unstaged and untracked) and the
 environment (OS, Python, and node/npm/php versions when present). `check` prints REUSE and exits 0 only when all
 match; otherwise it names what changed and exits 1, so the check runs again (audit A9). Exit 2 on bad input.
+
+Each tool's version comes from running `<tool> --version` (5 s limit; `unknown` when it fails). Tests set
+WORKFLOW_AXA_TOOL_VERSIONS to a JSON object such as {"node": "v20.1.0"} to use those versions instead (a tool it
+leaves out counts as absent), so a slow or busy machine cannot change the recorded environment.
 """
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import platform
 import shutil
 import subprocess
@@ -21,6 +26,10 @@ from pathlib import Path
 
 class Blocked(Exception):
     pass
+
+
+class BadSetting(Blocked):
+    """An unusable WORKFLOW_AXA_TOOL_VERSIONS value."""
 
 
 def git(top: Path | None, *args: str) -> bytes:
@@ -35,6 +44,10 @@ def git(top: Path | None, *args: str) -> bytes:
     return done.stdout
 
 
+TOOLS = ('node', 'npm', 'php')
+TOOL_VERSIONS_ENV = 'WORKFLOW_AXA_TOOL_VERSIONS'
+
+
 def tool_version(name: str) -> str:
     path = shutil.which(name)
     if not path:
@@ -46,9 +59,24 @@ def tool_version(name: str) -> str:
     return (out.stdout or out.stderr).strip().splitlines()[0] if (out.stdout or out.stderr).strip() else 'unknown'
 
 
-def state(command: str, record: Path) -> dict[str, str]:
+def tool_versions() -> dict[str, str]:
+    """The version of each tool in TOOLS: from WORKFLOW_AXA_TOOL_VERSIONS when set, otherwise by running it."""
+    pinned = os.environ.get(TOOL_VERSIONS_ENV)
+    if pinned is None:
+        return {name: tool_version(name) for name in TOOLS}
+    try:
+        data = json.loads(pinned)
+    except ValueError:
+        data = None
+    if not (isinstance(data, dict) and all(isinstance(v, str) for v in data.values())):
+        raise BadSetting(f'{TOOL_VERSIONS_ENV} must be a JSON object of tool names and version strings')
+    return {name: data.get(name, '') for name in TOOLS}
+
+
+def state(command: str, record: Path, versions: dict[str, str] | None = None) -> dict[str, str]:
     """Inputs of the check for the whole repository, from any subfolder (review of V10: a subfolder saw only itself,
-    and untracked files counted by name only)."""
+    and untracked files counted by name only). `versions` replaces the tool probe (see tool_versions)."""
+    versions = tool_versions() if versions is None else versions
     top = Path(git(None, 'rev-parse', '--show-toplevel').decode().strip())
     # Task records, check output and the record file change all the time and are not inputs of the check.
     skip = [':(top,exclude)docs/plans', ':(top,exclude).artifacts']
@@ -70,8 +98,7 @@ def state(command: str, record: Path) -> dict[str, str]:
         'commit': git(top, 'rev-parse', 'HEAD').decode().strip(),
         'diff': digest.hexdigest(),
         'environment': json.dumps({'os': platform.platform(), 'python': platform.python_version(),
-                                   'node': tool_version('node'), 'npm': tool_version('npm'),
-                                   'php': tool_version('php')}, sort_keys=True),
+                                   **{name: versions.get(name, '') for name in TOOLS}}, sort_keys=True),
     }
 
 
@@ -82,6 +109,9 @@ def main(argv: list[str]) -> int:
     mode, command, record = argv[1], argv[2], Path(argv[3])
     try:
         now = state(command, record)
+    except BadSetting as exc:
+        print(f'BLOCKED: {exc}')
+        return 2
     except Blocked as exc:
         print(f'BLOCKED: {exc}; a baseline needs a git repository')
         return 2

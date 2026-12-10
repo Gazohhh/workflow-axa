@@ -1,5 +1,45 @@
 # Changelog
 
+## 2.16.0 — hook hardening, faster checks, CI and one evidence rule (2026-12-10)
+
+**Hook library.** The hooks' parsing now lives in `hooks/lib/` (`types`, `commands`, `shell`, `paths`, `state`, `transcript`, `session`, `checks`): one tokenizer that returns typed segments, one command table, one path check. `approval.py` no longer loads `phase_gate.py`; only `run_legacy` starts it as a separate process. `phase_gate.py` shrinks from about 3800 to about 1240 lines. In `approval.py`, `covers` is now `offer_covers`, `report_check` is `report_shown_check` and `deny` is `refuse`. Command lists only grew (PowerShell aliases, `zsh`, `cmd`, `deno`, `bun`, `php` as possible writers). `tests/test_hook_library.py` checks that every `hooks/lib` function is fully annotated and that `approval.py` decides the same without `phase_gate.py`.
+
+**Five more hook fixes,** found by the new differential and replay tests: a PowerShell pipeline into a deleter or writer with no path (`Get-ChildItem src | Remove-Item`) is refused as an unplaced write; a question such as `ok?` or `approve?` no longer approves; a pause phrase inside pasted fenced or quoted text no longer stops work; `touch src/sp\ ace.txt` is one target; the backup files of `sed -i.bak`, `sed --in-place=SUF` and `perl -i.bak` are predicted.
+
+**Faster hook tests.** The approval, phase-gate and gate-regression tests decide in-process and keep a few real-process smoke tests each; `WORKFLOW_AXA_TEST_HOOK_PROCESS=1` runs them all as processes again. The full suite runs in about 4 minutes with `tools/run_shards.py`.
+
+**Hooks refuse what they can't place.** In a workflow session, a shell write whose destination the checker can't place is refused (deny by default). The refusal says how to go on: write each destination as an explicit path, use the Edit or Write tool, or list `run: <the exact command>` among the offer's operations to approve an unusual command. Windows path spellings such as `\\?\C:\…` and `\\localhost\C$\…` now count as project paths. A checker crash or timeout now refuses instead of allowing; the legacy approval check stops after 12 seconds, inside the host's 20-second hook limit.
+
+**Owner-only commands are refused in workflow sessions:** `activate_rules.py --apply`, `global_policy.py --apply`, `verification_summary.py --write` and `legacy_inventory.py --apply`. The owner runs them.
+
+**Approvals.** An approval counts only for sessions working on that offer's task; a resumed session names its task once. A typed "yes", "ok", "ja" or "akkoord", or a bold approval, now lifts a "don't implement until I approve" pause. Globs: `**` counts only as a whole path segment; `src/**/a.ts` covers `src/a.ts`; `src/**` does not cover the folder `src` itself, so list `src/` to allow it.
+
+**Read-only routes.** plan-review, interrogate and spar refuse project writes, and so does the Inspect route. wait-what refuses every write until the owner's next message.
+
+**Records.** `record.py offer create` refuses until the task's PLAN.md records the agreement (agreed, waived, legacy or not required). `completion_check.py` warns, without blocking, when the task's diff may weaken a test (a removed or rewritten assertion, an added skip or xfail, a looser tolerance, a deleted test file). One lock module, `skills/workflow/scripts/task_lock.py`, guards parallel record writes.
+
+**Hook state and logs.** Hook caches are signed with a per-user key in `~/.workflow-axa/hook-key`; a cache without a valid signature is discarded. Refusals and internal errors go to `~/.workflow-axa/hook.log` (one JSON object per line, rotated at 1 MB; `WORKFLOW_AXA_HOOK_LOG` sets another path). Session start summarizes recent hook errors.
+
+**Workflow speed.** One full baseline per task. Each ticket runs only the checks its files affect plus earlier failures. Slow suites (e2e, browser, device) run once at delivery unless a ticket touches what they cover. TASK-REPORT.md and FLOWCHART-DESIGN.md are required reads only when a report is rendered. verify-app is split into SKILL.md and SECTIONS.md.
+
+**Rules.** CORE.md is the one owner of "Never install anything" and its two exceptions: the owner's explicit OK in their latest words, or linking an existing install into a worktree. Rules version 1.9.1 (rules CHANGES.md).
+
+**Tooling (source checkout only).**
+- CI (`.github/workflows/ci.yml`): Windows and Ubuntu with Python 3.10 and 3.14, tests in four shards, ruff blocking, mypy on `hooks/` not blocking yet, and a job that checks VALIDATION.md names an ancestor of HEAD.
+- `pyproject.toml` holds ruff, mypy and mutmut settings only. mutmut edits files in place: run it only in a throwaway checkout.
+- `tools/quick_check.py` runs the validator and the test modules related to the changed files, in parallel. It leaves out tests recorded at 60 seconds or more and lists them as NOT RUN; `--all-tests` runs them.
+- `tools/run_shards.py` runs the full suite in parallel (about 4 minutes, against over an hour serially). `--record` refreshes `tests/timings.json`.
+- `tools/git-hooks/pre-commit` runs `quick_check.py --staged`. It is not enabled; see AGENTS.md.
+- `verification_summary.py`: `--write` refuses a tree with uncommitted changes unless `--allow-dirty` (the record says so); `--check-ancestry` is new; the test summary separates behaviour tests from text-contract tests.
+- `validate.py` adds static checks: code references by name, owner key phrases from CONTEXT.md, owner files outside docs/plans and docs/archive, stale paths, archived skills still referenced, and import boundaries between hooks/, skills/ and tools/ (allowed cross-loads are listed in `CROSS_LOADS`).
+- `tools/run_evals.py` (dry run by default; `--live` needs `--total-budget-usd`) and `tools/grade_trace.py` grade live-host traces against a case's `trace_checks`.
+
+**One evidence rule for live results.** `tools/grade_trace.py` `result_problems()` is the one definition. A result other than NOT_RUN needs the candidate it ran on and evidence that names `docs/plans/<task>` and cites O or V lines found in that task's FINDINGS.md. `tests/live_results.py`, the case schema, the spar scenarios and the evidence files all use it. Before, a case in `cases.json` passed with any non-empty evidence.
+
+**Tests.** New modules: `test_bypass_corpus`, `test_hook_runtime` (timing checks are ratios), `test_static_checks`, `test_offer_transitions`, `test_offer_model` (with `tests/model/`; `docs/formal/OfferScope.tla` is not run with TLC, which is not installed), `test_rule_enforcement`, `test_eval_harness` (with `tests/fixtures/eval-traces/`), `test_quick_check`, `test_shell_differential` (needs Git Bash or PowerShell), `test_transcript_replay` (with `tests/fixtures/transcripts/`; a `known_bug` field marks a case that shows a known bug), `test_parser_properties` and `test_hook_inprocess` (with `tests/hook_harness.py`). Word budgets live in `tests/budgets.json` and `tests/budgets.py`. `baseline_state.py` reads tool versions from `WORKFLOW_AXA_TOOL_VERSIONS` when set. Live cases use schema 2 with `trace_checks` and `rubric`; cases B33 to B45 are new.
+
+**Not checked:** a live session with these hooks; TLC on the formal model; mutation testing.
+
 ## 2.15.0 — documented ticket states, review snapshot notes, offer extend, clearer worktree refusals (2026-12-05)
 
 Task records: docs/plans/2026-12-05-retro-bare-skin-session. From a retro of a bare-skin session.

@@ -1,0 +1,3 @@
+{"type": "user", "message": {"role": "user", "content": "/workflow-axa:workflow fix vat"}}
+{"type": "assistant", "message": {"content": [{"type": "text", "text": "Here is the offer.\n\n{{OFFER_TEXT}}"}]}}
+{"type": "user", "message": {"role": "user", "content": "Approve r1"}}

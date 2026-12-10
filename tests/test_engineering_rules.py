@@ -2,9 +2,13 @@
 from __future__ import annotations
 import importlib.util
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
+
+from budgets import assert_within
+from live_results import assert_result
 
 ROOT=Path(__file__).resolve().parents[1]
 RULES=ROOT/'skills/rule-maker/rules'
@@ -16,7 +20,9 @@ class EngineeringRulesTests(unittest.TestCase):
         data=json.loads((RULES/'version.json').read_text())
         for name in ('ENGINEERING.md','VERSIONS.md','data-contracts.md','LIFETIMES.md','RELIABILITY.md','TESTING.md','SECURITY.md','PERFORMANCE.md','COMPATIBILITY.md','PHP.md','LARAVEL.md','RUST.md'):
             self.assertIn(name,data['files']);self.assertIn(name,data['sha256'])
-        self.assertEqual(data['rules_version'],'1.9.0')
+        # The current rules version is the newest entry of CHANGES.md, whatever its number.
+        newest=re.search(r'^## (\d+\.\d+\.\d+)\b',(RULES/'CHANGES.md').read_text(encoding='utf-8'),re.M).group(1)
+        self.assertEqual(data['rules_version'],newest)
 
     def test_core_has_no_universal_nesting_or_comment_quota(self):
         text=(RULES/'CORE.md').read_text()
@@ -24,7 +30,7 @@ class EngineeringRulesTests(unittest.TestCase):
         self.assertIn('not authorize a repository-wide cleanup',text)
         self.assertIn('**default**',text)
         # 2.9.0 candidate (T11): the owner's comment rules joined the always-loaded core; the CSS copy left it.
-        self.assertLessEqual(len(text.split()),710)
+        assert_within(self,'core_rules',len(text.split()))
 
     def test_selective_loading_and_rust_boundary(self):
         start=(RULES/'START.md').read_text()
@@ -39,7 +45,7 @@ class EngineeringRulesTests(unittest.TestCase):
             self.assertIn('Applies to',text,name)
             self.assertIn('Verification',text,name)
             self.assertTrue('Sources:' in text or 'Source:' in text,name)
-            self.assertLessEqual(len(text.split()),450,name)
+            assert_within(self,'engineering_module',len(text.split()),name)
 
     def test_laravel_preserves_old_structure_and_version_choice(self):
         text=(RULES/'LARAVEL.md').read_text()
@@ -82,7 +88,7 @@ class EngineeringRulesTests(unittest.TestCase):
         self.assertEqual(len(ids),len(set(ids)))
         self.assertGreaterEqual(len(ids),20)
         for c in data['cases']:
-            self.assertEqual(c['result'],'NOT_RUN')
+            assert_result(self,c)  # NOT_RUN until observed; a recorded result needs its candidate and evidence
             self.assertTrue(c['prompt'] and c['expected'] and c['preparation'])
 
 if __name__=='__main__':unittest.main()

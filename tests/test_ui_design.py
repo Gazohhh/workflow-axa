@@ -11,6 +11,8 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from live_results import assert_result
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / 'skills/ui-design/scripts/review_ui_diff.py'
 spec = importlib.util.spec_from_file_location('ui_diff_test', SCRIPT)
@@ -279,7 +281,7 @@ class UiPolicyContractTests(unittest.TestCase):
         self.assertGreaterEqual(len(data['cases']),20)
         self.assertEqual(len({c['id'] for c in data['cases']}),len(data['cases']))
         for case in data['cases']:
-            self.assertEqual(case['result'],'NOT_RUN')
+            assert_result(self,case)  # NOT_RUN until observed; a recorded result needs its candidate and evidence
             self.assertTrue(case['prompt'] and case['preparation'] and case['expected'])
 
 

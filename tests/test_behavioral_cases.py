@@ -6,30 +6,67 @@ import tempfile
 import unittest
 from pathlib import Path
 from tools.create_fixture import ROOT, SCENARIOS, create_fixture
+from tools.grade_trace import RESULTS, result_problems, validate_case
+from live_results import DEFAULT_TASKS
 
 class EvaluationInputTests(unittest.TestCase):
-    def test_cases_are_unique_supported_and_unrun(self):
-        suite=json.loads((ROOT/'tests/behavioral/cases.json').read_text())
+    def test_cases_are_unique_supported_and_match_the_schema(self):
+        # The schema (tools/grade_trace.py CASE_SCHEMA, explained in tests/behavioral/SCHEMA.md) allows recorded
+        # results; any result other than NOT_RUN must name its evidence and candidate, as spar.json does.
+        suite=json.loads((ROOT/'tests/behavioral/cases.json').read_text(encoding='utf-8'))
         ids=[case['id'] for case in suite['cases']]
         self.assertEqual(len(ids),len(set(ids)))
         for case in suite['cases']:
             with self.subTest(case=case['id']):
+                self.assertEqual(validate_case(case),[])
                 self.assertIn(case['fixture'],SCENARIOS)
                 self.assertTrue(case['prompt'].strip())
                 self.assertTrue(case['expect'])
-                self.assertEqual(case['result'],'NOT_RUN')
         self.assertEqual(suite['baseline_version'],'2.6.0')
+        self.assertIn('Historical',suite['baseline_note'])
+        # A pinned candidate version went stale (2.8.0-rc.6 at 2.15.0); the version under test is read at run time.
+        self.assertNotIn('candidate_version',suite)
+        self.assertIn('.claude-plugin/plugin.json',suite['candidate_version_source'])
 
-    def test_shipped_visual_reference_integrity(self):
-        from tools.visual_regression import load_capture
-        reference=load_capture(ROOT/'tests/visual-baselines/2.2.1')
-        self.assertEqual(len(reference['cases']),4)
-        self.assertEqual(reference['provenance']['package_version'],'2.2.1')
+    def test_critical_cases_carry_trace_checks_and_a_critical_rubric_item(self):
+        suite=json.loads((ROOT/'tests/behavioral/cases.json').read_text(encoding='utf-8'))
+        graded=[c for c in suite['cases'] if c.get('trace_checks')]
+        self.assertGreaterEqual(len(graded),25)
+        for case in graded:
+            with self.subTest(case=case['id']):
+                self.assertTrue(any(item['critical'] for item in case.get('rubric',[])))
+        tags={tag for c in suite['cases'] for tag in c.get('tags',[])}
+        for tag in ('approval','one-question','no-install','read-only','never-weaken-test','agreement',
+                    'over-asking','narrowing','drift','wait-what','interrogate','plan-review','verify-app',
+                    'reproduce-bug','no-comments'):
+            self.assertIn(tag,tags)
+        for skill in ('verify-app','reproduce-bug','no-comments'):
+            self.assertGreaterEqual(sum(skill in c.get('tags',[]) for c in suite['cases']),2,skill)
+
+    def test_every_behavioral_file_uses_known_results(self):
+        for path in sorted((ROOT/'tests/behavioral').glob('*.json')):
+            data=json.loads(path.read_text(encoding='utf-8'))
+            items=[i for v in data.values() if isinstance(v,list) for i in v if isinstance(i,dict) and 'result' in i]
+            for item in items:
+                with self.subTest(file=path.name,item=item.get('id')):
+                    # The one evidence rule (tools/grade_trace.py result_problems) for every file, not only cases.json.
+                    self.assertEqual(result_problems(item,DEFAULT_TASKS.get(path.name)),[])
+                    for key in ('trace_checks','rubric'):
+                        if key in item:
+                            shell={'id':item.get('id','?'),'fixture':'clean','prompt':'p','expect':['e'],
+                                   'mode':'live-host','result':'NOT_RUN',key:item[key]}
+                            self.assertEqual(validate_case(shell),[])
 
     def test_behavior_results_not_mislabelled_as_tool_passes(self):
-        result=json.loads((ROOT/'tests/evidence/behavioral-results.json').read_text())
-        self.assertEqual(result['status'],'NOT_RUN')
-        self.assertTrue(all(c['status']=='NOT_RUN' for c in result['cases']))
+        # Recorded live results are allowed; each one other than NOT_RUN names its evidence and candidate, and only
+        # a case from cases.json can have one. A tool pass is never one of these statuses.
+        result=json.loads((ROOT/'tests/evidence/behavioral-results.json').read_text(encoding='utf-8'))
+        ids={c['id'] for c in json.loads((ROOT/'tests/behavioral/cases.json').read_text(encoding='utf-8'))['cases']}
+        self.assertIn(result['status'],RESULTS)
+        for case in result['cases']:
+            with self.subTest(case=case['id']):
+                self.assertIn(case['id'],ids)
+                self.assertEqual(result_problems({**case,'result':case['status']}),[])
 
     @unittest.skipUnless(shutil.which('git'),'Git unavailable')
     def test_related_task_context_is_discoverable_without_oracle(self):
@@ -221,6 +258,23 @@ class InstructionRegressionTests(unittest.TestCase):
         self.assertNotIn('whenever the task has any HTML report',deliver)
         self.assertIn('open_items.py',deliver)
         self.assertIn('`by: agent`',deliver)
+
+    def test_one_baseline_per_task_and_slow_suites_at_delivery(self):
+        # Speed: the baseline reran before every ticket because this task's own diff changed its inputs, and slow
+        # suites ran per ticket. One baseline per task, affected checks per ticket, the full checks once at delivery.
+        execute=(ROOT/'skills/workflow-execute/SKILL.md').read_text(encoding='utf-8')
+        self.assertIn('run the full planned checks once as the task baseline',execute)
+        self.assertIn('Never rerun the baseline per ticket',execute)
+        self.assertIn("Run the checks affected by the ticket's files plus every test that failed in the baseline",execute)
+        self.assertIn('a slow suite (e2e, browser, device) runs here only when the ticket touches what it covers',execute)
+        self.assertIn('Never weaken a test to pass',execute)
+        self.assertIn('Compare failures by name',execute)
+        folder=self.text('TASK-FOLDER.md').split('## Baseline before this change',1)[1].split('\n## ',1)[0]
+        self.assertIn('One full baseline per task, run before the first change',folder)
+        self.assertIn("stays valid after this task's own changes, as long as the environment and base commit are unchanged",folder)
+        deliver=(ROOT/'skills/workflow-deliver/SKILL.md').read_text(encoding='utf-8')
+        self.assertIn('run the full planned checks once on the final tree, slow suites included',deliver)
+        self.assertIn('compare failures by name with the task baseline',deliver)
 
     def test_plain_language_is_in_both_entrypoints(self):
         self.assertIn('someone new to the project',self.text('SKILL.md'))

@@ -32,8 +32,7 @@ class SpeedCase(ApprovalHookCase):
     def in_process(self):
         """The hook as a module, with the gate's caches, the settings file and the home folder of this test."""
         module = load_hook()
-        g = module.gate()
-        for patch in (mock.patch.object(g, "CACHE_DIR", Path(self.cache)),
+        for patch in (mock.patch.object(module.store, "CACHE_DIR", Path(self.cache)),
                       mock.patch.dict(os.environ, {"WORKFLOW_AXA_SETTINGS": str(self.settings),
                                                    "WORKFLOW_AXA_HOME": str(self.base / "axa-home")})):
             patch.start()
@@ -164,7 +163,7 @@ class IncrementalParse(SpeedCase):
         path.write_text("\n".join(lines) + "\n" + tail, encoding="utf-8")
 
     def cold(self, module, path: Path):
-        with tempfile.TemporaryDirectory() as fresh, mock.patch.object(module.gate(), "CACHE_DIR", Path(fresh)):
+        with tempfile.TemporaryDirectory() as fresh, mock.patch.object(module.store, "CACHE_DIR", Path(fresh)):
             return module.read_events(path, self.repo)
 
     def caches(self):
@@ -212,7 +211,8 @@ class IncrementalParse(SpeedCase):
             with self.subTest(damage=damage[:20]):
                 cache.write_bytes(damage)
                 self.assertEqual(module.read_events(self.path, self.repo), expected)
-                self.assertEqual(json.loads(cache.read_text(encoding="utf-8"))["offset"],
+                # Hook audit 2026-12 (R3): a cache file is a signature line, then the JSON.
+                self.assertEqual(json.loads(cache.read_text(encoding="utf-8").partition("\n")[2])["offset"],
                                  self.path.stat().st_size)
 
     def test_a_rewritten_transcript_invalidates_the_cache(self):
@@ -340,19 +340,29 @@ class ReadOnlyFastPath(SpeedCase):
                 self.assertEqual(module.fast_allow(json.dumps(event)), fast)
 
     def test_the_fast_path_and_the_full_path_decide_alike(self):
+        """Every command in every state through the hook's own entry (fast_allow, then main) in this process, and a
+        fixed sample (every 8th command, all four states) as the host's process too (2.16: 256 processes took about
+        six minutes; WORKFLOW_AXA_TEST_HOOK_PROCESS=1 runs them all as processes again)."""
+        from hook_harness import PROCESS_ONLY, InProcessHook
         module = self.in_process()
+        sampled = set(FAST) if PROCESS_ONLY else set(FAST[::8])
         for label, rows in (("not approved", Rows().router()), ("approved", self.approved()),
                             ("stopped", self.approved()), ("no workflow", Rows())):
             if label == "stopped":
                 rows.owner("stop")
-            for tool, command, fast in FAST:
+            for entry in FAST:
+                tool, command, fast = entry
                 with self.subTest(rows=label, tool=tool, command=command):
                     event = self.event(rows, tool=tool, data=self.data(tool, command))
                     full = module.problem_for(event)
                     if module.fast_allow(json.dumps(event)):
                         self.assertIsNone(full)
-                    hooked = self.finish(self.start(event))
+                    hook = InProcessHook(self.cache, self.settings, self.base / "axa-home")
+                    hooked = hook(event)
+                    self.assertEqual(hook.returncode, 0)
                     self.assertEqual(hooked is None, full is None or full is module.LEGACY, (hooked, full))
+                    if entry in sampled:
+                        self.assertEqual(self.finish(self.start(event)), hooked)
 
     def test_the_writes_the_fast_path_leaves_out_are_still_refused(self):
         rows = Rows().router()
@@ -363,14 +373,18 @@ class ReadOnlyFastPath(SpeedCase):
                 self.denied(rows, tool=tool, data={"command": command})
 
     def test_without_a_transcript_every_call_is_allowed_as_before(self):
+        """In this process for every command, as the host's process for every 8th (2.16, as above)."""
+        from hook_harness import PROCESS_ONLY
         module = self.in_process()
-        for tool, command, _ in FAST:
+        for entry in FAST:
+            tool, command, _ = entry
             with self.subTest(tool=tool, command=command):
                 event = {"hook_event_name": "PreToolUse", "tool_name": tool, "tool_input": self.data(tool, command),
                          "cwd": str(self.repo)}
                 self.assertTrue(module.fast_allow(json.dumps(event)))
                 self.assertIsNone(module.problem_for(event))
-                self.assertIsNone(self.finish(self.start(event)))
+                if PROCESS_ONLY or entry in FAST[::8]:
+                    self.assertIsNone(self.finish(self.start(event)))
 
     def test_an_unreadable_transcript_takes_the_full_path(self):
         module = self.in_process()
@@ -412,10 +426,18 @@ class ReadOnlyTiming(SpeedCase):
         return statistics.median(runs)
 
     def test_a_long_transcript_costs_a_read_only_call_little_more_than_a_short_one(self):
+        """Load-robust (audit 2026-12): no transcript line is parsed again on a repeated call (an operation count),
+        and the cost ratio between a 20 times longer transcript and a short one stays far below 20, measured in the
+        same test so a busy machine slows both alike. The absolute 50 ms limit failed on loaded machines."""
         module = self.in_process()
         small, large = self.transcript(1000), self.transcript(20000)
         short_ms, long_ms = self.median_ms(module, small), self.median_ms(module, large)
-        self.assertLess(long_ms - short_ms, 50, f"1k events {short_ms:.1f} ms, 20k events {long_ms:.1f} ms")
+        with mock.patch.object(module.session, "feed", side_effect=AssertionError("a cached line was parsed again")) as feed:
+            module.problem_for({"hook_event_name": "PreToolUse", "tool_name": "Bash",
+                                "tool_input": {"command": "git status"}, "cwd": str(self.repo),
+                                "transcript_path": str(large)})
+        self.assertEqual(feed.call_count, 0)
+        self.assertLess(long_ms, 5 * short_ms + 25, f"1k events {short_ms:.1f} ms, 20k events {long_ms:.1f} ms")
 
 
 if __name__ == "__main__":

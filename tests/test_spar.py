@@ -10,11 +10,13 @@ import re
 import unittest
 from pathlib import Path
 
+from budgets import assert_within
+from live_results import DEFAULT_TASKS, RESULTS, assert_result
+
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = ROOT / "skills/spar/SKILL.md"
 T3 = ROOT / "skills/spar/T3.md"
 FILE = ROOT / "skills/spar/SPAR-FILE.md"
-SKILL_CEILING, T3_CEILING, FILE_CEILING = 1740, 1100, 760
 
 
 def text(path: Path) -> str:
@@ -189,9 +191,9 @@ class Contract(unittest.TestCase):
     def test_the_skill_stays_small(self):
         """Set for docs/plans/2026-11-20-spar-rework T2 just above the sizes reached (SKILL 1,677, T3 1,060,
         SPAR-FILE 737 words); the agreed rules, not the estimates, set them."""
-        self.assertLess(len(self.skill.split()), SKILL_CEILING)
-        self.assertLess(len(self.t3.split()), T3_CEILING)
-        self.assertLess(len(self.file.split()), FILE_CEILING)
+        assert_within(self, "spar_skill", len(self.skill.split()))
+        assert_within(self, "spar_t3", len(self.t3.split()))
+        assert_within(self, "spar_file", len(self.file.split()))
 
 
 class AgreementSeven(unittest.TestCase):
@@ -400,7 +402,6 @@ class Scenarios(unittest.TestCase):
                 "handoff", "spar-file", "start-card", "until-agreement", "owner-checkpoints",
                 "incompatible-agree", "restatement-at-the-last-exchange", "part-fails-before-a-question",
                 "unchecked-owner-claim", "same-model-helpers")
-    RESULTS = ("NOT_RUN", "OBSERVED", "PARTIAL", "FAILED", "NOT_PROVOKED")
 
     def setUp(self):
         self.data = json.loads(text(ROOT / "tests/behavioral/spar.json"))
@@ -414,21 +415,15 @@ class Scenarios(unittest.TestCase):
         for case in self.data["scenarios"]:
             with self.subTest(case=case["id"]):
                 self.assertEqual(case["mode"], "live-host")
-                self.assertIn(case["result"], self.RESULTS)
+                self.assertIn(case["result"], RESULTS)
                 self.assertTrue(case["setup"] and case["process_checks"])
-                if case["result"] != "NOT_RUN":
-                    self.assertTrue(case.get("candidate"))
-                    cited = re.findall(r"\b([OV]\d+)\b", case.get("evidence", ""))
-                    self.assertTrue(cited)
-                    findings = text(self.findings_of(case.get("evidence", "")))
-                    for line in cited:
-                        self.assertRegex(findings, rf"(?m)^- {line}\b")
+                assert_result(self, case, DEFAULT_TASKS["spar.json"])
 
     @staticmethod
     def findings_of(evidence: str) -> Path:
         """Evidence ids are looked up in the task the evidence names; without a name, the /spar skill's own task."""
         named = re.search(r"docs/plans/[\w.-]+", evidence)
-        return ROOT / (named.group(0) if named else "docs/plans/2026-11-17-spar-skill") / "FINDINGS.md"
+        return ROOT / (named.group(0) if named else DEFAULT_TASKS["spar.json"]) / "FINDINGS.md"
 
     def test_evidence_ids_are_looked_up_in_the_named_task_only(self):
         case = next(c for c in self.data["history"] if c["id"] == "owner-checkpoints")

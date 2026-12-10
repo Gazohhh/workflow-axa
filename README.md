@@ -1,4 +1,4 @@
-# Workflow AXA — 2.15.0
+# Workflow AXA — 2.16.0
 
 **One command:** `/workflow` (Claude plugin: `/workflow-axa:workflow`). The agent reads your repository, clarifies consequential choices, presents an offer and asks one question, then builds and checks the approved work. You can also ask it to **explain or review** code without creating task records or an offer.
 
@@ -13,9 +13,9 @@ Understand the system: [one-page architecture](docs/ARCHITECTURE.md). Test in ne
 
 ## Current candidate: the offer model and a smaller package
 
-Every change ends with an **offer** and **one question**. A lightweight edit gets the minimal offer (its files, its check and a one-line why); one-ticket work gets one ticket; larger work gets the full ticket list. The hook `hooks/approval.py` reads your answer from the conversation and lets through only the offer's paths and named operations. A later withdrawal or narrowing ends the approval; a stop only pauses it. Tasks approved before the offer model keep their Approval line when you list them with `legacy_inventory.py` at the upgrade ([UPGRADE.md](UPGRADE.md)). The plan report is built only when you ask for it. These changes have offline tests and a few live host runs; what is still unmet is listed in [CHANGELOG.md](CHANGELOG.md).
+Every change ends with an **offer** and **one question**. A lightweight edit gets the minimal offer (its files, its check and a one-line why); one-ticket work gets one ticket; larger work gets the full ticket list. The hook `hooks/approval.py` reads your answer from the conversation and lets through only the offer's paths and named operations. A later withdrawal or narrowing ends the approval; a stop only pauses it. A shell write the hooks can't place is refused, and so is a hook that crashes or times out; the refusal says how to go on ([UPGRADE.md](UPGRADE.md)). Tasks approved before the offer model keep their Approval line when you list them with `legacy_inventory.py` at the upgrade ([UPGRADE.md](UPGRADE.md)). The plan report is built only when you ask for it. These changes have offline tests and a few live host runs; what is still unmet is listed in [CHANGELOG.md](CHANGELOG.md).
 
-This repository has no CI workflow; run the checks below from a clone. Nothing here automatically installs a skill, launches a paid model or changes your real projects.
+CI (`.github/workflows/ci.yml`) runs the validator, ruff and the tests on Windows and Ubuntu; the checks below also run from a clone. Nothing here automatically installs a skill, launches a paid model or changes your real projects.
 
 ## Package contents
 
@@ -125,11 +125,15 @@ These read-only checks do not repair settings. What these checks do not prove: [
 The release ZIP holds what an installation needs: `.claude-plugin/`, the registered skills, `hooks/`, `LICENSE`, `docs/DESIGN.md`, `docs/ARCHITECTURE.md`, `docs/EVALUATION.md`, `README.md`, `CHANGELOG.md`, `UPGRADE.md`, `VALIDATION.md` and `VENDORED-SKILLS.md`. It leaves out `tests/`, `tools/`, task records (`docs/plans/`) and evaluation output, so run the checks from a clone of the repository:
 
 ```bash
-python -X utf8 -m unittest discover -s tests -p "test_*.py"
+python -X utf8 -I tools/quick_check.py          # validator + tests related to your changed files
+python -X utf8 -I tools/run_shards.py           # the full suite in parallel (about 4 minutes)
+python -X utf8 -m unittest discover -s tests -p "test_*.py"   # the full suite serially (over an hour)
 python -X utf8 -I tools/validate.py
 python -X utf8 -I tools/verification_summary.py --run --write VALIDATION.md
 python -X utf8 -I tools/build_release.py
 ```
+
+`quick_check.py` is not the full suite: it leaves out tests recorded as taking 60 seconds or more (`--all-tests` runs them) and any module that never names the changed file. `verification_summary.py --write` refuses a tree with uncommitted changes, because the record would name a commit that is not what was checked; commit first, or pass `--allow-dirty` and the record says so. An optional pre-commit hook runs `quick_check.py --staged`: `git config core.hooksPath tools/git-hooks`.
 
 `validate.py` also fails when this README, the current CHANGELOG entry, UPGRADE or VENDORED-SKILLS state a skill count or a package or rules version that differs from the manifests. `verification_summary.py` rewrites only VALIDATION's current section; browser, visual and host checks stay NOT_RUN unless you pass their results. `build_release.py` writes the installable `workflow-axa-<version>.zip` with sorted entries, fixed timestamps and filename-based secret checks (not a content scan). The project's own code is MIT licensed ([LICENSE](LICENSE)); the formerly copied skills keep their own license files. Credits: [VENDORED-SKILLS.md](VENDORED-SKILLS.md).
 

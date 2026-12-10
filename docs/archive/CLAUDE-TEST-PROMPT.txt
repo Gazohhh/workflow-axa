@@ -1,3 +1,5 @@
+ARCHIVED — not a current rule or test prompt; see docs/EVALUATION.md for current runs.
+
 TEST ONLY: workflow-axa 2.8.0-rc.3
 
 Read CANDIDATE-REVIEW.md, VALIDATION.md and RC3-CASES.md. The owner approved making this candidate, not live spending, deployment, D7–D10 or the previous delivery. Test the current candidate in an isolated snapshot. The original older baseline was overwritten: do not search for it, substitute an assumed version or claim comparative improvement without an approved matching control.

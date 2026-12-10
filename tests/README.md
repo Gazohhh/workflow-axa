@@ -1,5 +1,22 @@
 # Local evaluation
 
+## Current fast path
+
+Run from the repository root:
+
+```powershell
+python -X utf8 -I tools/quick_check.py            # validator + the test modules related to your changed files
+python -X utf8 -I tools/quick_check.py --list     # show what it would run, and why; runs nothing
+python -X utf8 -I tools/run_shards.py             # the full suite in parallel processes (about 4 minutes)
+python -X utf8 -I tools/run_shards.py --record    # the same, and refresh tests/timings.json
+```
+
+- `quick_check.py` reads the changed files from `git diff HEAD` plus untracked files (`--staged` reads the index). It leaves out tests that `tests/timings.json` records at 60 seconds or more and lists them as NOT RUN; `--all-tests` runs them. A module that never names the changed file is not selected, so it is not the full suite.
+- `run_shards.py` splits slow modules into classes or single tests from `tests/timings.json`. The serial `unittest discover` run takes over an hour.
+- CI (`.github/workflows/ci.yml`) runs the validator and the full suite in four shards on Windows and Ubuntu with Python 3.10 and 3.14, ruff (blocking), mypy on `hooks/` (not blocking yet) and `verification_summary.py --check-ancestry VALIDATION.md`.
+- `tools/git-hooks/pre-commit` runs `quick_check.py --staged`. It is off until you run `git config core.hooksPath tools/git-hooks`; on Linux or macOS also run `git update-index --chmod=+x tools/git-hooks/pre-commit` once.
+- `verification_summary.py --run --write VALIDATION.md` refuses uncommitted changes; `--allow-dirty` records them as present.
+
 ## What is executable here
 
 From the plugin root, run:
@@ -113,8 +130,6 @@ The old pending example and historic task records are intentionally unchanged. T
 New test files: `test_approval_hook.py` (the offer checker), `test_offers.py`, `test_settings.py`, `test_shadow_comparison.py`, `test_session_failures.py`, `test_required_reads.py`, `test_flows.py`, `test_rules_pass.py`, `test_package_contract.py`, `test_completion_check.py` (`completion_check.py` baseline, snapshot and check), `test_cutover.py` (no stale text, the registered hook, the legacy route, rollback to rc.39, and `ReleaseNotes`: the current CHANGELOG entry names the removed hooks and the three new skills), `test_new_skills.py`, `test_interrogate_snapshot.py` and `test_stage_candidate.py`. `test_plain_reply_hook.py`, `test_phase_reads_hook.py` and `test_truncated_read_hook.py` are removed with their hooks; docs/RULE-CONTRACTS.md "Removed with their hooks" maps their checks.
 
 One limit was loosened on purpose: `test_engineering_rules.py` lets CORE.md grow from 650 to 710 words, because T11 added the required comment rules (CORE went from 649 to 702 words). Version pins were retargeted for the release: `rules_version` 1.8.8 → 1.9.0 in `test_rules.py` and `test_engineering_rules.py`; the `candidate_version` of the four live-case files under `behavioral/` 2.8.0-rc.39 → 2.9.0-rc.1 (the tests compare it with plugin.json). `test_global_policy.py` reads the policy revision from `global_policy.py`, now 2.9.0.
-
-Known intermittent failure: `test_record_safety.test_parallel_appends_lose_nothing` sometimes leaves `FINDINGS.md.lock` after eight parallel `record.py` appends (about 1 run in 30). It fails the same way on rc.39. Rerun once only when the failure is that test with `['FINDINGS.md.lock'] != []`, and report both runs; never skip it.
 
 ## Workflow redesign (2.9.0 candidate)
 
@@ -264,3 +279,35 @@ python -X utf8 -m unittest discover -s tests -p "test_hook_speed.py"
 ## Baseline renewal, tick reasons and record numbers (task docs/plans/2026-11-28-retro-frigate-session, R5, R6, R11)
 
 `test_retro_frigate_fixes.py`: `completion_check.py rebaseline` after a task moved to a newer main commit (an explicit commit, the `merge-base HEAD origin/main` default, refusals), with the earlier snapshot and review still covering the task's change; its refusal of a commit that is not an ancestor of HEAD. Any base refuses while a path the old base counted would drop out, lists it, and accepts it only when named with `--drop <path>`, reviewed or not: a passed review line, a fenced example review line (the third audit's case) and a passed review of a file restored to an older main commit's bytes each still need `--drop`; a name that drops nothing is refused. A path left out at the first baseline whose bytes now equal the new base's drops too: a restored file refuses until named, and an owner's edit in the main checkout that is clean in the worktree is listed, then removed from `dirty` once named with `--drop`, after which `check` is clean. The dropped paths and the date are kept under `rebased`. `record.py tick` accepting "15 passed, 0 failed", "0 failed", "0 failed." and "0 failed; 3 skipped", still refusing "failed: <what>", "2 failed", "2.0 failed", "test case 0 failed: login" and "0 failed with exit code 1", and quoting the matched word with its line; `record.py append` turning `- V?` and `- S?` bullets into the next free numbers, after reserving the explicit IDs of the record and of the same append; text with a code fence (``` or ~~~, also after a list marker) keeps every placeholder as written and says so in one line.
+
+## Hook hardening, faster checks and one evidence rule (2.16.0)
+
+These cover CHANGELOG 2.16.0. The approval, phase-gate and gate-regression tests now decide in-process (`hook_harness`, `run_gate`) with a few `*AsProcess` smoke tests each; set `WORKFLOW_AXA_TEST_HOOK_PROCESS=1` to run every hook test as a real process. `test_hook_library.py` checks the `hooks/lib` layout and annotations. `test_shell_differential.py` is now the slowest module (it runs about 340 real shell commands).
+
+Hook behaviour:
+- `test_bypass_corpus.py`: each bypass the 2026-12 hook audit found, as a command or path form that must be refused in a workflow session without an approved offer (unplaced writes, Windows path spellings such as `\\?\` and `\\localhost\C$`, owner-only commands), and harmless commands that must stay allowed.
+- `test_shell_differential.py`: generates shell commands from fixed seeds, runs each in a throwaway project with a real Git Bash or PowerShell, and checks that every changed path was predicted by the checker or the command was refused. Each half skips when its shell is not found.
+- `test_parser_properties.py`: property tests with fixed seeds: the hook's fast read-only path never allows a command the full checker refuses, and the parsers never raise on random text.
+- `test_hook_runtime.py`: the legacy route refuses on a crash, a timeout or an unreadable answer; a malformed or forged cache entry is rebuilt from the transcript; refusals and errors reach the hook log, and session start names them. Its timing checks compare ratios on long input, not absolute seconds, so a slow machine does not fail them.
+- `test_hook_inprocess.py` with `tests/hook_harness.py`: the in-process run of `hooks/approval.py` gives the same decision and refusal text as the process the host starts, so other tests can use the faster in-process run.
+- `test_rule_enforcement.py`: read-only skills (plan-review, interrogate, spar, wait-what) and the Inspect route, `record.py offer create` refusing without a recorded agreement, and the `completion_check.py` test-weakening warning (listed, exit code unchanged).
+- `test_transcript_replay.py` with `tests/fixtures/transcripts/`: real conversation shapes (typed and bold approvals, pauses, withdrawals, agent-sent messages). A case with a `known_bug` field is an expected failure until the hook is fixed; its test name says so.
+
+Offers and records:
+- `test_offer_transitions.py`: every (state, event) pair of the offer lifecycle table in `offers.py` against a matrix written in the test, and the state list in docs/RULE-CONTRACTS.md.
+- `test_offer_model.py` with `tests/model/`: reference models of approval and offer scope, searched exhaustively within bounds and compared with the real code; each disagreement found was a bug, fixed and kept as a test. `docs/formal/OfferScope.tla` describes the same model; it has not been run with TLC (the jar is not installed).
+- `test_record_safety.py`: parallel record writes share `skills/workflow/scripts/task_lock.py`. The earlier intermittent lock failure is fixed (20 of 20 runs passed).
+- `test_baseline_state.py`: `WORKFLOW_AXA_TOOL_VERSIONS` replaces the detected tool versions.
+
+Tooling and documents:
+- `test_static_checks.py`: the new `validate.py` checks (code cited by name, owner key phrases, owners outside task records, existing paths, archive banners, import boundaries and `CROSS_LOADS`), each with a passing and a failing fixture, then all of them on this repository.
+- `test_quick_check.py`: how `quick_check.py` selects modules and how `run_shards.py` splits, runs and adds them up, on synthetic packages plus one small real run.
+- `test_docs_consistency.py`: `verification_summary.py` `--allow-dirty`, `--check-ancestry` and the split of behaviour tests from text-contract tests.
+- `tests/budgets.json` with `tests/budgets.py`: every word budget, with its limit, the rule it protects and why.
+
+Live cases and their results:
+- `tools/grade_trace.py` holds the case schema and `result_problems()`, the one rule for a recorded result: any result other than NOT_RUN names the candidate it ran on and evidence that names `docs/plans/<task>` and cites O or V lines found in that task's FINDINGS.md. `tests/live_results.py` re-exports it for the skill suites; `test_behavioral_cases.py`, `test_spar.py` and `test_eval_harness.py` use it too. A recorded result with that evidence passes; NOT_RUN is not required.
+- `test_eval_harness.py` with `tests/fixtures/eval-traces/`: `grade_trace.py` on synthetic traces, and `tools/run_evals.py` against a fake `claude` only. `run_evals.py` is a dry run by default and needs `--total-budget-usd` for `--live`.
+- `behavioral/cases.json` uses schema 2 (`trace_checks`, `rubric`; [SCHEMA.md](behavioral/SCHEMA.md)); B33 to B45 are new and NOT_RUN.
+
+`pyproject.toml` configures ruff, mypy and mutmut. mutmut edits files in place: run it only in a throwaway checkout.

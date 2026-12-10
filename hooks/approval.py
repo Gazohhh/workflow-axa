@@ -31,11 +31,23 @@ proven from the host transcript, never from a stored flag:
 - **Offer files** change only through `record.py offer`; a direct write to docs/plans/<task>/offers/ is refused.
 
 Operations (git writes, MCP tools) are allowed when an approved offer lists them exactly ("git commit", the MCP tool
-name). Kept safeguards from phase_gate.py: package installs need the owner's latest words, bulk deletes under
-.artifacts and `git clean` are refused, unresolvable shell targets are refused. Styling writes also need the machine
+name). Kept safeguards from phase_gate.py (in hooks/lib/checks.py since 2.16): package installs need the owner's latest
+words, bulk deletes under .artifacts and `git clean` are refused, unresolvable shell targets are refused. Styling writes also need the machine
 CSS switch (settings.py; off by default) and no `css: never` in the project's DESIGN.md. Changing the switch needs the
 owner's Yes to the question naming that exact setting and value, once. An open rules question pauses every write.
-Task records and .artifacts stay writable. Errors fail closed for every recognised write.
+Task records and .artifacts stay writable. Errors fail closed for every recognised write, Skill calls included, and
+are logged (R4, R5).
+
+Hook audit 2026-12 (docs/RULE-CONTRACTS.md, "Hook audit 2026-12"): a shell write the checker can't place (a program it
+doesn't know as read-only naming a project file, a run-time target, command substitution, eval, xargs, find -exec, an
+encoded command) is refused unless an approved offer lists the exact command as `run: <command>` (T1); the hooks'
+cache, signing key and log, and the commands AGENTS.md reserves for the owner, are refused (R3, R7). The one write a
+check makes is validated() recording the reference of the approval that holds in the offer file (R6).
+
+Layout (2.16, audit A1/A2/A6): the shell tokenizer and command table, paths, transcript reading, the signed cache and
+the kept checks live in hooks/lib/ and are imported as `lib` (this file puts its own folder on sys.path, since `-I`
+leaves it off). Nothing here loads phase_gate.py; run_legacy starts it as its own process for legacy tasks only.
+The fast path imports only lib/commands.py (pure data) before deciding, so a read-only call loads no parser.
 """
 from __future__ import annotations
 
@@ -43,17 +55,21 @@ import json
 import os
 import sys
 
-FAST_PROGRAMS = {"ls", "cat", "head", "tail", "grep", "rg", "find", "wc", "pwd", "dir", "get-childitem", "gci",
-                 "get-content", "gc", "select-string", "sls", "test-path", "get-item", "get-location", "resolve-path"}
-FAST_GIT = {"status", "log", "diff", "show", "rev-parse", "ls-files"}
-FAST_BRANCH_LIST = {"--list", "-l", "-a", "--all", "-r", "--remotes", "-v", "-vv", "--verbose", "--show-current",
-                    "--no-color"}
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:  # -I leaves the script's folder off sys.path (lib/)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# The fast path reads only the command table (pure data): no regex, pathlib or parsing import before it allows.
+from lib.commands import FAST_FIND_WRITES, FAST_READ_PROGRAMS, GIT_BRANCH_LIST, GIT_READS_FAST  # noqa: E402
+
 FAST_UNSAFE = set("><|;&$`(){}\\\n\r")
-FAST_NAMES = ("record.py", "settings.py", "legacy_inventory", "render_report", "worktree", "install")
-FAST_FIND_WRITES = ("-exec", "-ok", "-delete", "-fprint", "-fls")
+FAST_NAMES = ("record.py", "settings.py", "legacy_inventory", "render_report", "worktree", "install", "activate_rules",
+              "global_policy", "verification_summary")
 
 
 def read_only_command(command: str) -> bool:
+    """The fast path's test: a command of plain words only (none of FAST_UNSAFE, so no operator, quote-sensitive
+    expansion, variable or substitution; quote characters are dropped) that runs a program of the command table's
+    fast list. Anything else takes the full path, where lib/shell.py's tokenizer reads it."""
     lowered = command.lower()
     if not command.strip() or any(c in FAST_UNSAFE for c in command) or any(n in lowered for n in FAST_NAMES):
         return False
@@ -63,13 +79,13 @@ def read_only_command(command: str) -> bool:
         if not args or any(a.startswith("--output") for a in args):
             return False
         if args[0] == "branch":
-            return all(a in FAST_BRANCH_LIST for a in args[1:])
-        return args[0] in FAST_GIT
+            return all(a in GIT_BRANCH_LIST for a in args[1:])
+        return args[0] in GIT_READS_FAST
     if program == "find" and any(a.startswith(FAST_FIND_WRITES) for a in args):
         return False
     if program == "rg" and any(a.startswith("--pre") for a in args):
         return False
-    return program in FAST_PROGRAMS
+    return program in FAST_READ_PROGRAMS
 
 
 def fast_allow(raw: str) -> bool:
@@ -103,12 +119,20 @@ if __name__ == "__main__":
 
 import glob
 import importlib.util
-import shlex
 import re
 import subprocess
 import time
-from dataclasses import dataclass, field
 from pathlib import Path
+from types import ModuleType
+from typing import TYPE_CHECKING, Any, Callable, NamedTuple, Optional
+
+from lib import checks, paths, session, shell, state as store, transcript  # noqa: E402
+from lib.shell import (DATA_ONLY_HEREDOC, INDIRECT_LIMIT, SHELLS as SHELL_TOOLS, cannot_place,  # noqa: E402,F401
+                       indirect_write, placed_text)
+from lib.types import Fact, HookEvent, Offer, Target  # noqa: E402,F401
+
+if TYPE_CHECKING:  # annotations only: instant() imports datetime when it runs
+    import datetime as dt
 
 HERE = Path(__file__).resolve().parent
 SCRIPTS = HERE.parent / "skills" / "workflow" / "scripts"
@@ -124,9 +148,10 @@ SETTINGS_RUN = re.compile(r"settings\.py[\"']?\s+(?:--file\s+\S+\s+)?css\s+(on|o
 WRITE_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit", "Bash", "PowerShell")
 
 
-def _load(name: str, path: Path):
+def _load(name: str, path: Path) -> ModuleType:
     if name not in sys.modules:
         spec = importlib.util.spec_from_file_location(name, path)
+        assert spec is not None and spec.loader is not None, path
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module
         try:
@@ -137,37 +162,58 @@ def _load(name: str, path: Path):
     return sys.modules[name]
 
 
-def gate():
-    return _load("workflow_axa_phase_gate", HERE / "phase_gate.py")
-
-
-def offers():
+def offers() -> ModuleType:
     return _load("workflow_axa_offers", SCRIPTS / "offers.py")
 
 
-def settings():
+def settings() -> ModuleType:
     return _load("workflow_axa_settings", SCRIPTS / "settings.py")
 
 
-def inventory():
+def inventory() -> ModuleType:
     return _load("workflow_axa_legacy_inventory", SCRIPTS / "legacy_inventory.py")
 
 
 INVENTORY_RUN = re.compile(r"legacy_inventory\.py\b[^\n;&|]*?\s--(?:apply|replace)\b")  # owner-only (C-LEG-1)
+# R7: AGENTS.md lists these as needing the owner's OK each time; like legacy_inventory, only the owner runs them.
+OWNER_RUNS = (
+    (re.compile(r"activate_rules\.py\b[^\n;&|]*?\s--apply\b"), "`activate_rules.py --apply`",
+     "merges the rules block into the user's global CLAUDE.md and AGENTS.md"),
+    (re.compile(r"global_policy\.py\b[^\n;&|]*?\s--apply\b"), "`global_policy.py --apply`",
+     "merges the policy block into the user's global CLAUDE.md and AGENTS.md and writes ~/.workflow-axa/ARTIFACTS.md"),
+    (re.compile(r"verification_summary\.py\b[^\n;&|]*?\s--write\b"), "`verification_summary.py --write`",
+     "runs the suite and rewrites VALIDATION.md"),
+)
 LEGACY = object()  # problem_for's answer when the legacy checker decides this call
 
 
 # The transcript as the few events the offer checker needs
 
-@dataclass
-class Event:
-    kind: str  # text | question | answer | user | task (the session moved to the task named in `text`)
-    uuid: str
-    text: str = ""
-    tool_id: str = ""
-    questions: list = field(default_factory=list)  # question: the payload's questions, each {"question": ..., ...}
-    answers: dict = field(default_factory=dict)  # answer: question text -> chosen value
-    time: str = ""  # the host's timestamp, to order events across sessions
+class Record:
+    """A plain mutable record: equal when the class and every field are, shown as Name(field=value, ...). It stands in
+    for dataclasses, whose import (it loads inspect) cost about 40 ms on every full-path hook run (2.16)."""
+
+    def __eq__(self, other: object) -> bool:
+        return other.__class__ is self.__class__ and vars(other) == vars(self)
+
+    def __repr__(self) -> str:
+        return f"{type(self).__name__}({', '.join(f'{k}={v!r}' for k, v in vars(self).items())})"
+
+
+class Event(Record):
+    # text (visible assistant text) | tool (a non-question tool call; `text` holds any offer text it carried) |
+    # question (an AskUserQuestion call) | answer (its answers) | user (a real owner turn) | task (the session moved
+    # to the task named in `text`) | offer_shown (offer `text` presented as the end of a message) | offer_asked (an
+    # offer carried by a question, `questions` the carrying questions)
+    def __init__(self, kind: str, uuid: str, text: str = "", tool_id: str = "", questions: Optional[list] = None,
+                 answers: Optional[dict] = None, time: str = "") -> None:
+        self.kind = kind
+        self.uuid = uuid
+        self.text = text
+        self.tool_id = tool_id
+        self.questions: list = [] if questions is None else questions  # question: the payload's questions
+        self.answers: dict = {} if answers is None else answers  # answer: question text -> chosen value
+        self.time = time  # the host's timestamp, to order events across sessions
 
 
 OFFER_TASK = re.compile(r"--- workflow-axa offer #(\d+) \([0-9a-f]+\) · task (\S+) · ")
@@ -175,11 +221,10 @@ OFFER_FOOTER = re.compile(r"\n`+ ?Offer #(\d+) · [0-9a-f]+ · task (\S+)(?: · 
 ANY_FOOTER = re.compile(r"Offer #\d+ · [0-9a-f]+ · task ")
 
 
-@dataclass(frozen=True)
-class Shown:
+class Shown(NamedTuple):
     """The accepted presentations of one offer: the format 2 message (offers.presentation), whose two variants each
     count as the end of the assistant's text and whose question variant also counts as a question's own text, and, for an
-    offer recorded before format 2 only, the frozen format 1 block anywhere in a message, as before."""
+    offer recorded before format 2 only, the frozen format 1 block anywhere in a message, as before. Immutable."""
     legacy: str
     text: str
     question: str
@@ -307,11 +352,7 @@ def read_events(path: Path, root: Path | None = None) -> list[Event]:
     return events
 
 
-ENTRIES_VERSION = 4
-
-
 def entry_of(line: str) -> list | None:
-    g = gate()
     try:
         entry = json.loads(line)
     except ValueError:
@@ -321,9 +362,9 @@ def entry_of(line: str) -> list | None:
     uuid = str(entry["uuid"]) if entry.get("uuid") else None
     time = str(entry.get("timestamp") or "")
     content = (entry.get("message") or {}).get("content")
-    typed = g.queued_text(entry) if entry.get("type") == "attachment" else g.user_text(entry)
+    typed = transcript.queued_text(entry) if entry.get("type") == "attachment" else transcript.user_text(entry)
     if typed is not None:
-        return ["typed", uuid, time, typed, [a or b for a, b in g.TASK_NAMED.findall(g.slash(typed))]]
+        return ["typed", uuid, time, typed, [a or b for a, b in transcript.TASK_NAMED.findall(paths.slash(typed))]]
     result = entry.get("toolUseResult")
     if entry.get("type") == "user" and isinstance(result, dict) and isinstance(result.get("answers"), dict) \
             and isinstance(content, list) and not entry.get("isMeta"):
@@ -346,40 +387,46 @@ def entry_of(line: str) -> list | None:
     return None
 
 
-def entries(path: Path, root: Path | None) -> list[list]:
-    g = gate()
-    data = path.read_bytes()
-    cache = g.CACHE_DIR / "events" / f"{g.digest(f'{path.resolve()}|{root}'.encode('utf-8'))}.json"
-    try:
-        state = json.loads(cache.read_text(encoding="utf-8"))
-        offset = state["offset"]
-        if state["v"] != ENTRIES_VERSION or not isinstance(offset, int) or not 0 <= offset <= len(data) \
-                or (offset and data[offset - 1:offset] != b"\n") or not isinstance(state["entries"], list) \
-                or state["head"] != g.digest(data[:min(4096, offset)]) \
-                or state["mark"] != g.digest(data[max(0, offset - 4096):offset]):
-            raise ValueError("stale")
-    except (OSError, ValueError, KeyError, TypeError):
-        state = {"v": ENTRIES_VERSION, "offset": 0, "entries": []}
-    end = data.rfind(b"\n") + 1
+def entries(path: Path, root: Path | None) -> list[list[Any]]:
+    """The transcript's lines as entry_of() reads them; complete lines are parsed once and cached (signed, R3) through
+    the shared incremental reader (lib.transcript.cached_lines)."""
+    version = store.source_version()  # A3: the cache key follows the hook sources, no hand-bumped version
+    cache = store.CACHE_DIR / "events" / f"{store.digest(f'{path.resolve()}|{root}|{version}'.encode('utf-8'))}.json"
 
-    def parsed(chunk: bytes) -> list[list]:
+    def parsed(chunk: bytes) -> list[list[Any]]:
         return [found for found in map(entry_of, chunk.decode("utf-8", errors="replace").splitlines()) if found]
 
-    if end > state["offset"]:
-        state["entries"] += parsed(data[state["offset"]:end])
-        state.update(offset=end, head=g.digest(data[:min(4096, end)]), mark=g.digest(data[max(0, end - 4096):end]))
-        try:
-            cache.parent.mkdir(parents=True, exist_ok=True)
-            temporary = cache.with_suffix(f".{os.getpid()}.tmp")
-            temporary.write_text(json.dumps(state), encoding="utf-8")
-            os.replace(temporary, cache)
-            old = time.time() - g.CACHE_DAYS * 86400
-            for stale in cache.parent.glob("*.json"):
-                if stale.stat().st_mtime < old:
-                    stale.unlink()
-        except OSError:
-            pass
-    return state["entries"] + parsed(data[end:])
+    def fold(chunk: bytes, into: dict[str, Any]) -> None:
+        into["entries"] += parsed(chunk)
+
+    def fresh() -> dict[str, Any]:
+        return {"v": version, "offset": 0, "entries": [], "head": "", "mark": ""}
+
+    state, tail = transcript.cached_lines(path, cache, version, valid_entries, fresh, fold)
+    return list(state["entries"]) + parsed(tail)
+
+
+ENTRY_KINDS = {"typed": 5, "answer": 5, "assistant": 8}
+
+
+def valid_entries(state: Any) -> bool:
+    """The shape entries() writes: its five fields, and each entry a list of its kind's length."""
+    return isinstance(state, dict) and set(state) == {"v", "offset", "entries", "head", "mark"} \
+        and isinstance(state["offset"], int) and not isinstance(state["offset"], bool) \
+        and all(isinstance(state[k], str) for k in ("v", "head", "mark")) and isinstance(state["entries"], list) \
+        and all(isinstance(e, list) and e and ENTRY_KINDS.get(e[0]) == len(e) for e in state["entries"])
+
+
+def valid_facts(value: Any) -> bool:
+    """The shape other_sessions() caches: Facts' three fields, each fact [time, kind, detail, lo, hi]."""
+    number = (int, float, type(None))
+    return isinstance(value, dict) and set(value) == {"facts", "reason", "end"} and isinstance(value["reason"], str) \
+        and isinstance(value["end"], number) and isinstance(value["facts"], list) \
+        and all(isinstance(f, list) and len(f) == 5 and isinstance(f[0], str) and f[1] in FACT_KINDS
+                and isinstance(f[3], number) and isinstance(f[4], number) for f in value["facts"])
+
+
+FACT_KINDS = {"approve", "report", "shown", "other", "revoke", "restrict", "pause", "resume"}
 
 
 def answer_to(event: Event, question: str) -> str:
@@ -393,7 +440,7 @@ def answer_to(event: Event, question: str) -> str:
     return str(found[0]) if len(found) == 1 else ""
 
 
-def strings(value) -> str:
+def strings(value: Any) -> str:
     """Every string inside one question (its text, options and descriptions), joined."""
     if isinstance(value, str):
         return value
@@ -405,8 +452,7 @@ def strings(value) -> str:
 
 
 def words(text: str) -> str:
-    g = gate()
-    return g.bare(g.clean(text))
+    return transcript.bare(transcript.clean(text))
 
 
 QUOTED = re.compile(r"^[ \t]*(`{3,}|~{3,})[^\n]*\n.*?^[ \t]*\1[ \t]*$|^[ \t]*>[^\n]*$", re.M | re.S)
@@ -422,24 +468,25 @@ def command(text: str) -> tuple[str, str] | None:
     return (found[1].lower(), found[2].strip()) if found else None
 
 
-@dataclass
-class Facts:
+class Facts(Record):
     """What one transcript says about one offer, in order: [time, kind, detail, lo, hi] with kind approve (detail:
     [turn, presentation]), report, shown (a message named an existing report), other (an answer that isn't an
     approval), revoke, restrict, pause or resume. lo..hi is when it happened, in seconds: its own timestamp, or for an
     undated fact the dated events around it in the transcript (hi None: no dated event after it, so the file's last
     change, `end`, bounds it). And the reason to give when nothing was decided in it."""
-    facts: list = field(default_factory=list)
-    reason: str = "it was never presented in this session"
-    end: float | None = None
+    def __init__(self, facts: Optional[list] = None, reason: str = "it was never presented in this session",
+                 end: Optional[float] = None) -> None:
+        self.facts: list = [] if facts is None else facts
+        self.reason = reason
+        self.end = end
 
 
-def decide(events: list[Event], rendering: Shown, offer_id: int, report_shown, task: str, here: bool = False) -> Facts:
+def decide(events: list[Event], rendering: Shown, offer_id: int, report_shown: Callable[[str], bool], task: str,
+           here: bool = False) -> Facts:
     """Pair each presentation of the offer with its answer, and collect the owner's withdrawals, narrowings, stops and
     continues while the session is on the offer's task (task transitions follow the session through switches). In the
     current session (`here`) a message before any task transition counts too: this write ties it to the offer.
     The order of facts across transcripts is settled by fold()."""
-    g = gate()
     out = Facts()
     at_event: list[int] = []  # the event index of each fact, for its time bounds
     on = None  # the task the session is on
@@ -500,24 +547,21 @@ def decide(events: list[Event], rendering: Shown, offer_id: int, report_shown, t
         elif event.kind == "answer" and event.tool_id in asked:
             at, question = asked.pop(event.tool_id)
             value = RECOMMENDED.sub("", answer_to(event, question).strip().lower())
-            kind = "approve" if value in APPROVE_BUTTONS else "report" if value in REPORT_BUTTONS else "other"
+            kind = button_answer(event, [question])
             out.facts.append([event.time, kind, [event.uuid, at] if kind == "approve" else
                               f"the answer \"{value[:60]}\" to its question is not an approval; write a narrowed offer"])
         elif event.kind == "user":
             said, slash = words(event.text), command(event.text)
-            label = said.strip(LABEL_EDGES)
             if slash and slash[0] == "wait-what":
                 presented = None
                 continue
             if presented is not None and last_presented == offer_id:
-                typed = SLASH.match(f"/{slash[0]} {slash[1]}") if slash else None
-                if (typed and typed[1] == "approve" and int(typed[2]) == offer_id) or said in APPROVE_WORDS \
-                        or label in APPROVE_BUTTONS:
+                answer = typed_answer(event.text, offer_id)
+                if answer == "approve":
                     out.facts.append([event.time, "approve", [event.uuid, presented]])
-                elif (typed and typed[1] == "report" and int(typed[2]) == offer_id) or said in REPORT_BUTTONS \
-                        or label in REPORT_BUTTONS:
+                elif answer == "report":
                     out.facts.append([event.time, "report", ""])
-                elif slash and slash[0] == "approve" and re.match(rf"#?{offer_id}\s+\S", slash[1]):
+                elif answer == "extra":
                     out.facts.append([event.time, "other", f"\"/approve {offer_id}\" had more text after it, and extra "
                                       "words may narrow the approval; after the next presentation the owner sends "
                                       f"\"/approve {offer_id}\" alone or clicks the approve button"])
@@ -525,10 +569,10 @@ def decide(events: list[Event], rendering: Shown, offer_id: int, report_shown, t
                     out.facts.append([event.time, "other", f"the owner's answer \"{said[:80]}\" is not one of the "
                                       "approval forms; a conditional answer needs a narrowed offer, presented again"])
                 presented = None
-            intent = g.control_intent(event.text)
+            intent = owner_intent(event.text)
             spoken = words(QUOTED.sub(" ", event.text))
             kind = "pause" if intent == "pause" else "resume" if intent == "resume" else \
-                "revoke" if g.REVOKED.search(said) else "restrict" if g.RESTRICTS.search(spoken) else None
+                "revoke" if transcript.REVOKED.search(spoken) else "restrict" if transcript.RESTRICTS.search(spoken) else None
             if kind and (on == task or (on is None and here)):
                 out.facts.append([event.time, kind, said[:80]])
     at_event += [len(events) - 1] * (len(out.facts) - len(at_event))
@@ -540,6 +584,38 @@ def decide(events: list[Event], rendering: Shown, offer_id: int, report_shown, t
         after = next((t for t in seconds[index + 1:] if t is not None), None)
         fact += [own, own] if own is not None else [before, after]
     return out
+
+
+def typed_answer(text: str, offer_id: int) -> str:
+    """C-OFFER-3: what a typed owner message is as the answer to offer `offer_id`'s open text presentation: "approve"
+    (`/approve <id>`, a whole message from APPROVE_WORDS, or an approve button label), "report" (`/report <id>` or a
+    report button label), "extra" (`/approve <id>` with more words after it) or "other". The one reading of typed
+    answers, for decide() and paused() alike (D1)."""
+    said, slash = words(text), command(text)
+    label = said.strip(LABEL_EDGES)
+    typed = SLASH.match(f"/{slash[0]} {slash[1]}") if slash else None
+    asked = "?" in text  # a question ("ok?", "approve?") is never an approval, as control_intent reads it
+    if not asked and ((typed and typed[1] == "approve" and int(typed[2]) == offer_id) or said in APPROVE_WORDS
+                      or label in APPROVE_BUTTONS):
+        return "approve"
+    if (typed and typed[1] == "report" and int(typed[2]) == offer_id) or said in REPORT_BUTTONS \
+            or label in REPORT_BUTTONS:
+        return "report"
+    if slash and slash[0] == "approve" and re.match(rf"#?{offer_id}\s+\S", slash[1]):
+        return "extra"
+    return "other"
+
+
+def owner_intent(text: str) -> str | None:
+    """control_intent of the owner's own words: text pasted in a fenced block or quoted with `>` is left out, as for
+    narrowing, so a pasted "Do not implement until I approve" neither stops nor resumes the work."""
+    return transcript.control_intent(QUOTED.sub(" ", text))
+
+
+def button_answer(event: Event, questions: list[str]) -> str:
+    """The same reading for a question-tool answer: "approve", "report" or "other"."""
+    values = {RECOMMENDED.sub("", answer_to(event, q).strip().lower()) for q in questions}
+    return "approve" if values & APPROVE_BUTTONS else "report" if values & REPORT_BUTTONS else "other"
 
 
 def carries(text: str, rendering: Shown, footer: str) -> bool:
@@ -563,16 +639,17 @@ def difference(text: str, rendering: Shown) -> str:
     return f'line {same + 1} should be "{wanted[same][:160]}"'
 
 
-@dataclass
-class Status:
-    approved: bool = False
-    reference: tuple = ()  # (session, turn, presentation) of the approval that holds
-    reason: str = ""
-    suspended: str = ""
-    stopped: bool = False
+class Status(Record):
+    def __init__(self, approved: bool = False, reference: tuple = (), reason: str = "", suspended: str = "",
+                 stopped: bool = False) -> None:
+        self.approved = approved
+        self.reference = reference  # (session, turn, presentation) of the approval that holds
+        self.reason = reason
+        self.suspended = suspended
+        self.stopped = stopped
 
 
-def instant(stamp: str):
+def instant(stamp: str) -> Optional[dt.datetime]:
     """A host timestamp as an aware UTC time; None when missing, unparseable or without a zone."""
     import datetime as dt
     try:
@@ -682,7 +759,13 @@ def nearest_first(items: list[tuple], task: str | None) -> list:
     return [value for _, value in sorted(items, key=lambda item: item[0] != task)]
 
 
-def report_check(folder: Path):
+def own_task_offers(items: list[tuple], task: str | None) -> list:
+    """S1 (C-OFFER-9): the values of (task, value) pairs of the session's own task. An approved offer authorises only
+    the sessions on its task; a session on no task (it never named one and no offer was presented in it) gets none."""
+    return [value for name, value in items if task is not None and name == task]
+
+
+def report_shown_check(folder: Path) -> Callable[[str], bool]:
     """Whether a message names an existing plan report of this task (docs/plans/<task>/[reviews/]<file>.html)."""
     task = folder.name
 
@@ -699,7 +782,6 @@ def other_sessions(folder: Path, offer: dict, rendering: Shown, transcript: Path
     since the offer was made. Nothing is recorded for this: the transcripts are the history, so a session that
     wrote nothing, or whose hook failed, still counts. Each result is cached by file size and time; any read
     failure raises, and the caller refuses."""
-    g = gate()
     made = instant(str(offer.get("created") or ""))
     created = made.timestamp() if made else 0.0  # unknown: every transcript counts
     found = {}
@@ -709,23 +791,16 @@ def other_sessions(folder: Path, offer: dict, rendering: Shown, transcript: Path
         stat = path.stat()
         if stat.st_mtime < created - 60:
             continue  # last changed before the offer existed
-        key = g.digest(f"facts-10|{path.resolve()}|{stat.st_size}|{stat.st_mtime_ns}|{rendering.legacy}|{rendering.text}|"
-                       f"{rendering.question}".encode("utf-8"))
-        cache = g.CACHE_DIR / "offer-history" / f"{key}.json"
-        try:
-            found[path.stem] = Facts(**json.loads(cache.read_text(encoding="utf-8")))
+        key = store.digest(f"{store.source_version()}|{path.resolve()}|{stat.st_size}|{stat.st_mtime_ns}|{rendering.legacy}|"
+                       f"{rendering.text}|{rendering.question}".encode("utf-8"))
+        cache = store.CACHE_DIR / "offer-history" / f"{key}.json"
+        cached = store.read_cache(cache, valid_facts)  # R3: a forged or malformed entry is rebuilt, never trusted
+        if cached is not None:
+            found[path.stem] = Facts(**cached)
             continue
-        except (OSError, ValueError, TypeError):
-            pass
-        found[path.stem] = decide(read_events(path, folder.resolve().parents[2]), rendering, offer["id"], report_check(folder), folder.name)
+        found[path.stem] = decide(read_events(path, folder.resolve().parents[2]), rendering, offer["id"], report_shown_check(folder), folder.name)
         found[path.stem].end = stat.st_mtime  # no fact in it is later than its last change
-        try:
-            cache.parent.mkdir(parents=True, exist_ok=True)
-            temporary = cache.with_suffix(f".{os.getpid()}.tmp")
-            temporary.write_text(json.dumps(found[path.stem].__dict__), encoding="utf-8")
-            os.replace(temporary, cache)
-        except OSError:
-            pass  # only the next call gets slower
+        store.write_cache(cache, found[path.stem].__dict__)  # only the next call gets slower when it fails
     return found
 
 
@@ -753,7 +828,7 @@ def validated(folder: Path, offer: dict, transcript: Path, current: list[Event])
     except OSError as exc:
         return False, (f"the project's session history can't be read ({exc}); writes under this offer wait until it "
                        "can, because a withdrawal there could not be seen")
-    here = decide(current, rendering, offer["id"], report_check(folder), folder.name, here=True)
+    here = decide(current, rendering, offer["id"], report_shown_check(folder), folder.name, here=True)
     state = fold({**others, transcript.stem: here})  # this session's undated facts are bounded by its last dated one
     if state.suspended:
         return False, state.suspended
@@ -771,6 +846,10 @@ def validated(folder: Path, offer: dict, transcript: Path, current: list[Event])
     session, turn, presentation = state.reference
     stored = offer.get("decision") or {}
     if (stored.get("session"), stored.get("turn"), stored.get("presentation")) != (session, turn, presentation):
+        # R6 (audit 2026-12): kept on purpose as the single side effect of a check. C-OFFER-5 makes the stored
+        # reference a cache of the approval that holds, and `record.py offer derive` (C-OFFER-6) needs the parent's
+        # reference on record; derive_problem relies on this write. It changes only offers/offer-<id>.json, through
+        # offers.py, and only to the reference just validated from the transcripts.
         try:  # cache the reference of the approval that holds
             if offer["state"] == "draft":
                 offers().approve(folder, offer["id"], session, turn, presentation)
@@ -781,40 +860,59 @@ def validated(folder: Path, offer: dict, transcript: Path, current: list[Event])
     return True, ""
 
 
-def paused(current: list[Event]) -> bool:
-    """An unresumed stop in this session pauses every write; continuing restores the approvals. Approving a presented
-    offer continues as a typed "approve" does: the approve button on the question that carries a validated offer
-    presentation (read_events' offer_asked), or a typed `/approve <N>` as the answer to offer N's validated presentation
-    (offer_shown, still open: no assistant text and no owner turn since). Any other answer lifts nothing."""
-    g, state = gate(), False
+REPORT_NAMED = re.compile(r"docs/plans/[\w.-]+/(?:reviews/)?[\w.-]+\.html\b")
+
+
+def pause_state(current: list[Event]) -> tuple[bool, bool]:
+    """(paused, a report still owed). An unresumed stop in this session pauses every write; continuing restores the
+    approvals. Approving a presented offer continues as a typed "approve" does, read exactly as decide() reads it
+    (typed_answer, button_answer; D1): the approve button on the question that carries a validated offer presentation
+    (read_events' offer_asked), or a typed approval form (`/approve <N>`, "yes", the label "Approve from this summary")
+    as the answer to offer N's validated text presentation (offer_shown, still open: no assistant text and no owner
+    turn since). An approval of an offer whose report the owner asked to see first (`/report <N>` or a report button,
+    until a message names a review page) lifts nothing, as fold() counts nothing (D2). Any other answer lifts nothing."""
+    state = False
     open_ids: set[int] = set()
-    asked: dict[str, list[str]] = {}
+    owed: set[int] = set()
+    asked: dict[str, tuple[list[str], set[int]]] = {}
     for event in current:
         if event.kind == "text":
             open_ids = set()
+            if REPORT_NAMED.search(event.text.replace("\\", "/")):
+                owed = set()  # a message named a report (fold checks it exists; this only keeps the pause)
         elif event.kind == "offer_shown":
             open_ids.add(int(event.text))
         elif event.kind == "offer_asked":
             open_ids = set()
-            asked[event.tool_id] = [str(q.get("question", "")) for q in event.questions]
+            texts = [str(q.get("question", "")) for q in event.questions]
+            ids = {int(m[1]) for m in (OFFER_FOOTER.search(t.replace("\r\n", "\n")) for t in texts) if m}
+            asked[event.tool_id] = (texts, ids)
         elif event.kind == "answer":
             open_ids = set()
-            values = {RECOMMENDED.sub("", answer_to(event, q).strip().lower())
-                      for q in asked.get(event.tool_id, [])}
-            state = False if values & APPROVE_BUTTONS else state
+            texts, ids = asked.get(event.tool_id, ([], set()))
+            answer = button_answer(event, texts) if texts else "other"
+            if answer == "approve" and not ids & owed:
+                state = False
+            elif answer == "report":
+                owed |= ids
         elif event.kind == "user":
-            slash = command(event.text)
-            typed = SLASH.match(f"/{slash[0]} {slash[1]}") if slash else None
-            if typed and typed[1] == "approve" and int(typed[2]) in open_ids:
+            answers = {offer_id: typed_answer(event.text, offer_id) for offer_id in open_ids}
+            if any(a == "approve" and offer_id not in owed for offer_id, a in answers.items()):
                 state = False
             else:
-                intent = g.control_intent(event.text)
+                owed |= {offer_id for offer_id, a in answers.items() if a == "report"}
+                intent = owner_intent(event.text)
                 state = True if intent == "pause" else False if intent == "resume" else state
             open_ids = set()
-    return state
+    return state, bool(owed)
 
 
-def covers(offer: dict, rel: str) -> bool:
+def paused(current: list[Event]) -> bool:
+    """Whether an unresumed stop pauses this session's writes (pause_state)."""
+    return pause_state(current)[0]
+
+
+def offer_covers(offer: dict, rel: str) -> bool:
     return any(offers()._covers(scope, rel) for scope in offer["canonical"]["paths"])
 
 
@@ -827,7 +925,7 @@ def names_operation(offer: dict, operation: str) -> bool:
 def rules_open(folder: Path) -> bool:
     """C-RULES-1: the task's checkpoint records an unanswered rules question (`- Rules: NEEDS_SETUP`)."""
     try:
-        text = gate().checkpoint((folder / "PLAN.md").read_text(encoding="utf-8", errors="replace"))
+        text = checks.checkpoint((folder / "PLAN.md").read_text(encoding="utf-8", errors="replace"))
     except OSError:
         return False
     return bool(re.search(r"^\s*[-*]\s*Rules\s*:\s*NEEDS_SETUP\b", text, re.M | re.I))
@@ -865,9 +963,8 @@ def styled_lines(text: str, rel: str = "") -> set[int]:
     """The numbers of the lines that carry style: a line with a style cue (inline/runtime style, CSS-in-JS, visual
     props, custom properties in a file that can carry CSS), and every line of a multi-line style region (a <style>
     block, a CSS-in-JS template, a style object, StyleSheet.create ...). DESIGN.md "What counts as styling"."""
-    g = gate()
-    cues = g.ui_cues()
-    patterns = [cues[c] for c in g.STYLE_CUES if c in cues] + [VISUAL_PROP] \
+    cues = checks.ui_cues()
+    patterns = [cues[c] for c in checks.STYLE_CUES if c in cues] + [VISUAL_PROP] \
         + ([CUSTOM_PROPERTY] if not rel or CSS_CAPABLE.search(rel) else [])
     lines = {n for n, line in enumerate(text.splitlines()) if any(p.search(line) for p in patterns)}
     for region in STYLE_REGIONS:
@@ -891,12 +988,12 @@ def proposed_texts(event: dict, path: str) -> tuple[str, str]:
     edits = [data] if tool == "Edit" else [e for e in data.get("edits") or [] if isinstance(e, dict)] \
         if tool == "MultiEdit" else None
     if edits is None:
-        return gate().edit_texts(event, path)
+        return checks.edit_texts(event, path)
     new = current
     for edit in edits:
         old_s, new_s = str(edit.get("old_string") or ""), str(edit.get("new_string") or "")
         if not old_s or old_s not in new:
-            return gate().edit_texts(event, path)
+            return checks.edit_texts(event, path)
         new = new.replace(old_s, new_s) if edit.get("replace_all") else new.replace(old_s, new_s, 1)
     return current, new
 
@@ -934,8 +1031,7 @@ def new_utility_classes(old: str, new: str, root: Path) -> bool:
 def touches_styling(event: dict, path: str, rel: str, root: Path) -> bool:
     """Any change to style-bearing content: a style, theme or token file's text; a style-bearing line added, changed
     or removed; or a new utility-class combination. A shell write to a style file counts (its content can't be seen)."""
-    g = gate()
-    if event.get("tool_name") in g.SHELLS:
+    if event.get("tool_name") in shell.SHELLS:
         return bool(STYLE_PATH.search(rel))
     old, new = proposed_texts(event, path)
     if old == new:
@@ -969,24 +1065,23 @@ def settings_answer(current: list[Event], value: str) -> str | None:
                 answer = None
             question = None
         elif event.kind == "user":
-            answer = (question[0], words(event.text) in YES_WORDS, event.uuid) if question and not question[1] else None
+            answer = (question[0], words(event.text) in YES_WORDS and "?" not in event.text, event.uuid) \
+                if question and not question[1] else None
             question = None
     return answer[2] if answer and answer[:2] == (value, True) else None
 
 
 def consumed_path(transcript: Path, uuid: str) -> Path:
-    g = gate()
-    session = g.digest(str(transcript.resolve()).encode("utf-8"))
-    return g.CACHE_DIR / "settings-consent" / session / g.digest(uuid.encode("utf-8"))
+    owner = store.digest(str(transcript.resolve()).encode("utf-8"))
+    return store.CACHE_DIR / "settings-consent" / owner / store.digest(uuid.encode("utf-8"))
 
 
 def settings_problem(event: dict, current: list[Event], transcript: Path, targets: list) -> tuple[str | None, str | None]:
     """The CSS switch is protected: a settings.py set command or any write to the settings file needs one fresh Yes.
     Returns (refusal, the Yes to mark as used once the whole call is allowed)."""
-    g = gate()
     data = event.get("tool_input") or {}
     file = settings().settings_path().resolve()
-    runs = SETTINGS_RUN.findall(str(data.get("command", ""))) if event.get("tool_name") in g.SHELLS else []
+    runs = SETTINGS_RUN.findall(str(data.get("command", ""))) if event.get("tool_name") in shell.SHELLS else []
     touched = [t for t in targets if t[0] == "path" and Path(t[1]).resolve() == file]
     if not runs and not touched:
         return None, None
@@ -1029,14 +1124,13 @@ def _settings_value(data: dict) -> str | None:
 
 # The decision for one tool call
 
-def deny(reason: str) -> int:
+def refuse(reason: str) -> int:
     print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                              "permissionDecisionReason": reason}}))
     return 0
 
 
 def problem_for(event: dict) -> str | None:
-    g = gate()
     tool = event.get("tool_name") or ""
     transcript = Path(str(event.get("transcript_path") or ""))
     if not event.get("transcript_path"):
@@ -1044,17 +1138,20 @@ def problem_for(event: dict) -> str | None:
     kept = kept_gate_checks(event)
     if kept:
         return kept
-    project = g.Project(str(event.get("cwd") or ""))
+    project = paths.Project(str(event.get("cwd") or ""))
     try:
-        state = g.scan(transcript, project.cwd)
+        state = session.scan(transcript, project.cwd)
     except FileNotFoundError:
         return None
+    read_only = read_only_problem(event, shell.targets_of(event), project, transcript)
+    if read_only:
+        return read_only  # every session: these skills promise to change nothing, workflow or not
     if not state["active"]:
         return None
-    install = g.install_problem(event)
+    install = checks.install_problem(event)
     if install:
         return install
-    targets = g.targets_of(event)
+    targets = shell.targets_of(event)
     command = str((event.get("tool_input") or {}).get("command", ""))
     if targets or SETTINGS_RUN.search(command) or worktree_changes(event, project):
         current = read_events(transcript, Path(project.root or project.cwd))
@@ -1074,16 +1171,107 @@ def problem_for(event: dict) -> str | None:
     if INVENTORY_RUN.search(str((event.get("tool_input") or {}).get("command", ""))):
         return ("workflow-axa: `legacy_inventory.py --apply` writes the frozen list of pre-offer approvals; only the "
                 "owner runs it, at the cutover (SETUP.md). Preview it without --apply.")
+    owner_only = owner_run(shell_command(event))
+    if owner_only:
+        return owner_only
+    protected_place = protected_problem(targets)
+    if protected_place:
+        return protected_place
     for kind, where, label in targets:
         if kind == "path" and re.search(r"(?:^|/)docs/plans/[^/]+/offers(?:/|$)", where.replace("\\", "/")):
             return (f"workflow-axa: {label} is an offer record; offers change only through `record.py offer` "
                     "(create, revise, derive, presentation, revoke).")
     if not consent and legacy_session(state, project):
         return LEGACY  # C-LEG-1: chosen before any offer is looked at, and never as a fallback
-    problem = rest_of_call(event, g, project, transcript, current, targets)
+    problem = rest_of_call(event, project, transcript, current, targets)
     if problem is None and consent:
         problem = use_answer(transcript, consent)  # the Yes is used only when the whole call is allowed
     return problem
+
+
+# Read-only skills (their SKILL.md promises no edits) and what each may still write: task records and output
+# (docs/plans/, .artifacts/; for spar also docs/spar/<topic>/SPAR.md, which is_record covers) or nothing at all.
+READ_ONLY_SKILLS = {
+    "wait-what": (False, "only re-explains the last message: no new work, no edits and no records "
+                         "(skills/wait-what/SKILL.md). It ends with the owner's next message"),
+    "plan-review": (True, "reviews the plan in chat and changes nothing (skills/plan-review/SKILL.md); task records "
+                          "stay writable. To build, continue with the phase skill the next step needs (a Skill call) "
+                          "once the owner decides"),
+    "interrogate": (True, "reports and changes nothing (skills/interrogate/SKILL.md): only task records (FINDINGS "
+                          "through record.py) and owned output under .artifacts/; a probe that writes runs in an "
+                          "isolated copy"),
+    "spar": (True, "never implements (skills/spar/SKILL.md): it writes only docs/spar/<date>-<topic>/SPAR.md and "
+                   "task records. \"Turn this into a workflow plan\" starts /workflow"),
+}
+READ_ONLY_HINTS = tuple(name.encode() for name in READ_ONLY_SKILLS) + (b"Route:",)
+
+
+def read_only_problem(event: dict[str, Any], targets: list[Target], project: paths.Project,
+                      transcript: Path) -> str | None:
+    """While the latest package skill started in this session (typed or a Skill call) is a read-only one, or the
+    router's latest route notice is `Route: Inspect` with no owner message since, a project write is refused, except
+    what that skill's SKILL.md lets it write. wait-what holds only until the owner's next message; the others until
+    another skill starts. The transcript is parsed (read_evidence.scan_reads) only when it names one of them."""
+    writes = []
+    for kind, where, label in targets:
+        if kind == "path":
+            if project.contains(where):
+                writes.append((label, project.is_record(where)))
+        elif kind == "unplaced":
+            if not where or project.reaches(where):
+                writes.append((label, False))
+        else:  # Git operations, MCP write tools, refused and ambiguous targets
+            writes.append((label, False))
+    if not writes or not any(hint in transcript.read_bytes() for hint in READ_ONLY_HINTS):
+        return None
+    found = checks.ReadEvidence(str(transcript)).get()  # a broken library or transcript raises: main() fails closed
+    skill = found.get("skill")
+    if skill in READ_ONLY_SKILLS and (skill != "wait-what" or found.get("skill_turns") == 0):
+        records_ok, does = READ_ONLY_SKILLS[skill]
+        name = f"the active skill is {skill}, which {does}"
+    elif found.get("inspect"):
+        records_ok, name = True, ("this session's route is Inspect (`Route: Inspect`), which is read-only (skills/"
+                                  "workflow/SKILL.md §2); task records stay writable. When the owner asks for a change, "
+                                  "route it again with a `Recipe:` line first")
+    else:
+        return None
+    blocked = next((label for label, record in writes if not (records_ok and record)), None)
+    if blocked is None:
+        return None
+    return f"workflow-axa: {blocked} is a write, and {name}."
+
+
+def owner_run(command: str) -> str | None:
+    """R7: the commands AGENTS.md says need the owner's OK each time are the owner's to run, as legacy_inventory is."""
+    for pattern, name, does in OWNER_RUNS:
+        if pattern.search(command):
+            return (f"workflow-axa: {name} {does}; AGENTS.md lets only the owner run it, each time. Ask the owner to "
+                    "run it, or run it without that option to preview.")
+    return None
+
+
+def protected_places() -> list[tuple[str, str, bool]]:
+    """R3: (place, what it is, whether only the place itself is protected) for the hooks' own state."""
+    return [(str(store.CACHE_DIR), "the hooks' cache folder", False),
+            (str(store.key_path()), "the hooks' signing key", True),
+            (str(store.log_path()), "the hooks' log", True), (str(store.log_path()) + ".1", "the hooks' log", True)]
+
+
+def protected_problem(targets: list[Target]) -> str | None:
+    """R3: the hooks' cache, signing key and log are written only by the hooks. A write into them, or a delete or
+    move of a folder holding them, is refused wherever it is (they sit outside the project)."""
+    places = [(paths.canonical(place), what, alone) for place, what, alone in protected_places()]
+    for kind, where, label in targets:
+        if kind not in ("path", "unplaced") or not where or not paths.is_absolute(where):
+            continue
+        real = paths.canonical(where)
+        for place, what, alone in places:
+            holds = paths.under(place, real) and (kind == "unplaced" or shell.DELETING in label
+                                                   or shell.MOVING in label)
+            if (real == place if alone else paths.under(real, place)) or holds:
+                return (f"workflow-axa: {label} reaches {what}, which only the hooks write. Leave it to them; a "
+                        "damaged cache entry is discarded and rebuilt by itself.")
+    return None
 
 
 def derive_problem(targets: list, transcript: Path, current: list[Event]) -> str | None:
@@ -1091,9 +1279,8 @@ def derive_problem(targets: list, transcript: Path, current: list[Event]) -> str
     a write first relies on them (host test R10 of T16). So before the command runs, the parent is validated from the
     conversation, which records it, or the command is refused with the reason. The call comes from the gate's own
     parse of the command; one whose folder or parent this checker can't read is refused."""
-    g = gate()
     for kind, where, label in targets:
-        call = g.derive_call(label)
+        call = shell.derive_call(label)
         if call is None:
             continue
         if kind != "path" or not call[1].isdigit():
@@ -1115,14 +1302,13 @@ def kept_gate_checks(event: dict) -> str | None:
     """Checks phase_gate.py made in this hook place that are not about approval, kept unchanged at the cutover (T17):
     the report guides read before render_report.py, the required reads of a phase skill (Skill calls), and canonical
     task records (PLAN, TODO, FINDINGS, DECISIONS) written only through record.py in a workflow session."""
-    g = gate()
     transcript = str(event.get("transcript_path") or "")
-    reads = g.ReadEvidence(transcript)
-    command = str((event.get("tool_input") or {}).get("command", "")) if event.get("tool_name") in g.SHELLS else ""
+    reads = checks.ReadEvidence(transcript)
+    command = str((event.get("tool_input") or {}).get("command", "")) if event.get("tool_name") in shell.SHELLS else ""
     if "render_report.py" in command and "--help" not in command:
         try:
-            unread = g.unread_report_guides(Path(transcript), reads)
-        except g.EvidenceUnavailable:
+            unread = checks.unread_report_guides(Path(transcript), reads)
+        except checks.EvidenceUnavailable:
             return ("workflow-axa: the read-evidence library (hooks/read_evidence.py) is missing or broken, so the "
                     "report guides can't be checked before rendering. Repair the package, then render.")
         except (OSError, ValueError, AttributeError):
@@ -1130,26 +1316,26 @@ def kept_gate_checks(event: dict) -> str | None:
         if unread:
             return ("workflow-axa: read these whole before rendering the report, because they set its content and "
                     f"wording: {', '.join(unread)} (under the workflow-axa skills folder). Then render.")
-    problem = g.required_read_problem(event, reads)
+    problem = checks.required_read_problem(event, reads)
     if problem:
         return problem
-    project = g.Project(str(event.get("cwd") or ""))
-    direct = [t for t in g.targets_of(event)
+    project = paths.Project(str(event.get("cwd") or ""))
+    direct = [t for t in shell.targets_of(event)
               if event.get("tool_name") in ("Write", "Edit", "MultiEdit") and t[0] == "path" and project.contains(t[1])
               and re.fullmatch(r"docs/plans/[^/]+/(?:PLAN|TODO|FINDINGS|DECISIONS)\.md",
-                               g.relative(t[1], project.root_of(t[1])), re.I)]
+                               paths.relative(t[1], project.root_of(t[1])), re.I)]
     if direct:
         try:
-            active = g.scan(Path(transcript), project.cwd)["active"]
+            active = session.scan(Path(transcript), project.cwd)["active"]
         except (OSError, ValueError):
             active = True  # can't tell: keep the records protected
         if active:
-            return (f'workflow-axa: use python -X utf8 -I "{g.RECORD_TOOL}" for canonical task records (new, append, '
+            return (f'workflow-axa: use python -X utf8 -I "{shell.RECORD_TOOL}" for canonical task records (new, append, '
                     "batch, set-line or replace-section), not Write/Edit/MultiEdit.")
     return None
 
 
-def legacy_session(state: dict, project) -> bool:
+def legacy_session(state: dict, project: paths.Project) -> bool:
     """C-LEG-1: the session is on a task approved before the offer model (in the workspace's frozen inventory, its
     Approval line unchanged, no offers). The task is the one current at the owner's last message."""
     tasks = state.get("tasks") or []
@@ -1158,37 +1344,65 @@ def legacy_session(state: dict, project) -> bool:
     return bool(task) and inventory().is_legacy(Path(project.root or project.cwd), task)
 
 
+LEGACY_TIMEOUT = 12  # seconds; well inside the host's 20 s hook timeout, which would allow the call (R4)
+
+
 def run_legacy(event: dict) -> int:
-    """The repaired legacy checker decides the whole call, in its own process, exactly as before the cutover."""
-    done = subprocess.run([sys.executable, "-X", "utf8", "-I", str(HERE / "phase_gate.py"), "--hook-protocol=1"],
-                          input=json.dumps(event), capture_output=True, text=True, encoding="utf-8", timeout=20)
+    """The repaired legacy checker decides the whole call, in its own process, exactly as before the cutover. It
+    fails closed (R4): a crash, a timeout or output that is neither empty nor one refusal raises, and main() refuses."""
+    try:
+        done = subprocess.run([sys.executable, "-X", "utf8", "-I", str(HERE / "phase_gate.py"), "--hook-protocol=1"],
+                              input=json.dumps(event), capture_output=True, text=True, encoding="utf-8",
+                              timeout=LEGACY_TIMEOUT)
+    except subprocess.TimeoutExpired:
+        raise RuntimeError(f"the legacy checker took longer than {LEGACY_TIMEOUT} s") from None
     if done.returncode != 0:
         raise RuntimeError(f"the legacy checker exited with {done.returncode}: {done.stderr.strip()[-300:]}")
-    sys.stdout.write(done.stdout)
+    if done.stdout.strip():
+        try:
+            decision = json.loads(done.stdout)["hookSpecificOutput"]
+            reason = str(decision["permissionDecisionReason"])
+            if decision["permissionDecision"] != "deny":
+                raise ValueError(decision["permissionDecision"])
+        except (ValueError, KeyError, TypeError) as error:
+            raise RuntimeError(f"the legacy checker gave an unreadable answer ({error})") from None
+        return refuse(reason)
     return 0
 
 
-def rest_of_call(event: dict, g, project, transcript: Path, current: list[Event], targets: list) -> str | None:
+def rest_of_call(event: dict[str, Any], project: paths.Project, transcript: Path, current: list[Event],
+                 targets: list[Target]) -> str | None:
     """Everything after the settings check: bulk deletes, records, the pause, and each target's authority."""
     tool = event.get("tool_name") or ""
     settings_file = settings().settings_path().resolve()
     targets = [t for t in targets if not (t[0] == "path" and Path(t[1]).resolve() == settings_file)]
-    bulk = g.bulk_delete(event, targets, project)
+    bulk = checks.bulk_delete(event, targets, project)
     if bulk:
         return bulk
     redirected = git_elsewhere(event)
     if redirected:
         return redirected
+    holder = checks.holder_problem(targets, project)
+    if holder:
+        return holder
+    unplaced = [t for t in targets if t[0] == "unplaced"
+                and (not t[1] or (project.reaches(t[1]) and not project.is_record(t[1])))]
+    targets = [t for t in targets if t[0] != "unplaced"]
     targets = targets + worktree_changes(event, project)
-    elsewhere = another_worktree(event, targets, project, g)
+    elsewhere = another_worktree(event, targets, project)  # first: its refusal names the other worktrees
     if elsewhere:
         return elsewhere
+    if unplaced and not run_approved(shell_command(event), project, event):
+        return checks.unplaced_refusal(unplaced[0][2])  # T1: deny by default; `run: <command>` in an approved offer
     targets = [t for t in targets if t[0] != "path" or (project.contains(t[1]) and not project.is_record(t[1]))]
     if not targets:
         return None
-    if paused(current):
+    stopped, owed = pause_state(current)
+    if stopped:
         return ("workflow-axa: the owner stopped the work in this session; no write starts until they ask to "
-                "continue. Task records stay writable for the handoff.")
+                "continue. Task records stay writable for the handoff." + (
+                    " The owner also asked to see review.html first, so an approval counts only after a message "
+                    "names the report: show it, then ask again." if owed else ""))
     root = Path(project.root or project.cwd)
     found, broken = project_offers(root)
     usable, why, unusable = [], list(broken), []
@@ -1201,7 +1415,9 @@ def rest_of_call(event: dict, g, project, transcript: Path, current: list[Event]
                 why.append((folder.name, f"#{offer['id']} ({offer['task']}): {reason}"))
             unusable.append((folder.name, (offer, reason)))
     task = session_task(current)
-    usable, why, unusable = nearest_first(usable, task), nearest_first(why, task), nearest_first(unusable, task)
+    elsewhere_tasks = nearest_first([item for item in usable if item[0] != task], task)
+    usable = own_task_offers(usable, task)  # S1: another task's approval never authorises this session
+    why, unusable = nearest_first(why, task), nearest_first(unusable, task)
     for kind, where, label in targets:
         if kind == "refused":
             return label
@@ -1209,9 +1425,12 @@ def rest_of_call(event: dict, g, project, transcript: Path, current: list[Event]
             return (f"workflow-axa: {label} is relative to a folder set by a shell variable this checker can't "
                     "resolve. Use an explicit path and retry.")
         if kind == "path":
-            rel = g.relative(where, project.root_of(where))
-            authority = [o for o in usable if covers(o, rel)]
+            rel = paths.relative(where, project.root_of(where))
+            authority = [o for o in usable if offer_covers(o, rel)]
             if not authority:
+                foreign = next((o for o in elsewhere_tasks if offer_covers(o, rel)), None)
+                if foreign is not None:
+                    return other_task(label, rel, foreign, task)
                 return no_offer(label, rel, why, usable, bool(found))
             if not settings().css_allowed(Path(project.root_of(where))) \
                     and touches_styling(event, where, rel, Path(project.root_of(where))):
@@ -1219,7 +1438,7 @@ def rest_of_call(event: dict, g, project, transcript: Path, current: list[Event]
                         f"{settings_file} is off, or this project's DESIGN.md says css: never). Reuse an existing "
                         "class, or ask the owner which element to mimic (DESIGN.md).")
         elif kind == "git":
-            if label.endswith(g.GIT_FILE_WRITE):
+            if label.endswith(shell.GIT_FILE_WRITE):
                 continue  # the files it writes are path targets of their own, checked here too
             sub = re.search(r"git\s+([\w-]+)", label)
             name = f"git {sub[1]}" if sub else "git"
@@ -1241,63 +1460,12 @@ def rest_of_call(event: dict, g, project, transcript: Path, current: list[Event]
     return None
 
 
-SHELL_TOOLS = ("Bash", "PowerShell")
 GIT_REDIRECT = re.compile(r'(?:^|[\s;&|(])(?:--git-dir|--work-tree)\b'
                           r'|\bGIT_(?:DIR|WORK_TREE|COMMON_DIR|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES'
                           r'|NAMESPACE|CONFIG\w*)\s*=|-c\s*core\.(?:worktree|bare)\b', re.I)
-RUN_TIME = r'(?:\$|%\w+%|`)'
-RUN_TIME_REDIRECT = re.compile(r'>\s*(?!\$null(?:[\s;&|)]|$))\S*' + RUN_TIME, re.I)
-WRAPPERS = re.compile(r'^(?:sudo|command|exec|env|nohup|time|builtin)$|^\w+=\S*$', re.I)
-EVERY_ARGUMENT = {"rm", "rmdir", "truncate", "tee", "touch", "dd", "shred", "unlink", "chmod", "chown", "new-item",
-                  "remove-item", "clear-content", "rename-item", "del", "erase", "rd", "mkdir", "md"}
-LAST_ARGUMENT = {"cp", "mv", "install", "rsync", "ln", "mklink", "copy-item", "move-item", "copy", "move", "xcopy",
-                 "robocopy"}
-FIRST_ARGUMENT = {"set-content", "add-content", "out-file"}
-FOLDER_ARGUMENT = {"cd", "pushd", "set-location", "push-location", "sl"}
-WRITE_PROGRAMS = EVERY_ARGUMENT | LAST_ARGUMENT | FIRST_ARGUMENT | {"sed", "git", "bash", "sh", "pwsh", "powershell",
-                                                                    "python", "python3", "py", "node", "perl", "ruby"}
-VALUE_OPTIONS = {"sed": {"-e", "-f", "--expression", "--file"}, "truncate": {"-s", "--size", "-r", "--reference"}, "touch": {"-d", "-t", "-r", "--date", "--reference"},
-                 "mkdir": {"-m", "--mode"}, "md": {"-m"}, "install": {"-m", "-o", "-g", "--mode", "--owner", "--group"}}
-FIRST_IS_NOT_A_FILE = {"chmod", "chown"}
-GIT_READS = {"status", "log", "diff", "show", "blame", "grep", "rev-parse", "ls-files", "ls-tree", "cat-file", "describe",
-             "shortlog", "rev-list", "for-each-ref", "name-rev", "merge-base", "help", "version"}
-INDIRECT_WRITE = re.compile(
-    r'\b(?:(?:bash|sh|zsh|dash)(?:\.exe)?\s+(?!-n\s)|(?:pwsh|powershell)(?:\.exe)?\s+)(?:-\w+\s+)*[^\s;&|-]\S*'
-    r'\.(?:sh|ps1)\b'
-    r'|(?:^|[;&|]\s*)(?:source\s+|\.\s+|&\s*)\S+\.(?:sh|ps1)\b'
-    r'|\b(?:python3?|py|node|ruby|perl)(?:\.exe)?\b[^;&|\n]*\s-(?:c|e)\s[^\n]*'
-    r'(?:\.write\(|write_text|write_bytes|writeFile|appendFile|open\([^)]*[\'"][wax+]|unlink|remove\(|rmdir|rename\(|'
-    r'replace\(|shutil\.|rmSync|copyFile|truncate\(|File\.write|IO\.write)', re.I)
-WORD = r'''(?:'[^']*'|"(?:[^"\\]|\\.)*"|[^\s'";&|<>`]+)'''
-QUIET_DOUBLE_QUOTED = r'''"(?:[^"\\$`]|\\.|\$(?!\())*"'''
-COMMIT_MESSAGE = re.compile(r'((?:\A|(?<=[;&|(\n]))[ \t]*(?:\S*[\\/])?git(?:\.exe)?(?:[ \t]+' + WORD + r')*?[ \t]+commit\b'
-                            r'(?:[ \t]+' + WORD + r')*?[ \t]+(?:-[a-zA-Z]*m|--message)(?:=|[ \t]+))'
-                            r"('[^']*'|" + QUIET_DOUBLE_QUOTED + ')')
-ON_DEVICE = re.compile(r'\badb(?:\.exe)?(?:\s+-[sHPt]\s+\S+|\s+-[deg])*\s+shell\b(?:[^;&|\n>$`]|\$(?!\())*', re.I)
-DATA_ONLY_HEREDOC = re.compile(
-    r'''\A\s*(?:(?:python3?|py)(?:\.exe)?(?:\s+-X\s+\S+|\s+-[A-Za-z]+)*\s+["']?[^\s;&|<>'"`]*record\.py["']?'''
-    r'''|git(?:\s+-C\s+''' + WORD + r''')?\s+commit\b(?:\s+-[\w-]+)*\s+-F\s*-)'''
-    r'''(?:\s+(?:'[^']*'|''' + QUIET_DOUBLE_QUOTED + r'''|[^\s;&|<>`'"]+))*?\s*<<-?\s*(?P<quote>['"]?)\w+['"]?\s*\Z''')
 
 
-def placed_text(command: str) -> str:
-    """The command as the placement checks read it: a commit message and what `adb shell` runs on the device are not
-    places on this machine, and a heredoc body is left out only when one record.py call or `git commit -F -` reads
-    it as data."""
-    text, bodies = gate().split_bodies(command)
-    reader = DATA_ONLY_HEREDOC.match(text) if bodies and "$(" not in text and not gate().HERE_STRING.search(command) \
-        else None
-    data_only = reader is not None and (bool(reader["quote"]) or not any("$(" in b or "`" in b for b in bodies))
-    for _ in range(8):
-        blanked = COMMIT_MESSAGE.sub(r"\1''", text)
-        if blanked == text:
-            break
-        text = blanked
-    text = ON_DEVICE.sub("adb shell", text)
-    return text if data_only or not bodies else text + "\n" + "\n".join(bodies)
-
-
-def run_approved(command: str, project, event: dict) -> bool:
+def run_approved(command: str, project: paths.Project, event: dict) -> bool:
     """An approved offer lists this exact command, case and spacing included, as `run: <command>` (a project's own
     test runner)."""
     root = Path(project.root or project.cwd)
@@ -1311,107 +1479,6 @@ def run_approved(command: str, project, event: dict) -> bool:
     return any(validated(folder, offer, transcript, current)[0] for folder, offer in listing)
 
 
-def shell_words(segment: str) -> list[str]:
-    """The segment's words as a shell splits them: quoted spaces stay inside one word, quotes are removed, and
-    backslashes stay (Windows paths). Unbalanced quotes fall back to splitting on spaces."""
-    lexer = shlex.shlex(segment, posix=True, punctuation_chars=False)
-    lexer.whitespace_split, lexer.escape = True, ""
-    try:
-        return list(lexer)
-    except ValueError:
-        return [re.sub(r'[\'"]', '', w) for w in segment.split()]
-
-
-def program_and_arguments(segment: str) -> tuple[str, list[str]]:
-    """The program a command segment runs and its arguments, quotes removed. Wrappers such as `command`, `env` or
-    `sudo` and their options are skipped, and a full program path counts as its name."""
-    words = shell_words(segment)
-    while words and WRAPPERS.match(words[0]):
-        words = words[1:]
-        while words and words[0].startswith("-"):
-            words = words[1:]
-    if not words:
-        return "", []
-    return re.sub(r'\.exe$', '', words[0].replace("\\", "/").rsplit("/", 1)[-1].lower()), words[1:]
-
-
-def operands(program: str, args: list[str]) -> list[str]:
-    """The arguments that name files, with option values left out."""
-    values = VALUE_OPTIONS.get(program, set())
-    found, skip = [], False
-    for arg in args:
-        if skip:
-            skip = False
-        elif arg in values:
-            skip = True
-        elif not arg.startswith("-"):
-            found.append(arg)
-    return found[1:] if program in FIRST_IS_NOT_A_FILE else found
-
-
-def sed_files(args: list[str]) -> list[str]:
-    """sed's file operands: with -e or -f every operand is a file, else the first operand is the script."""
-    found = operands("sed", args)
-    scripted = any(re.match(r'^-[a-zA-Z]*[ef]$', a) or a.startswith(("--expression", "--file")) for a in args)
-    return found if scripted else found[1:]
-
-
-def git_subcommand(args: list[str]) -> str:
-    skip = False
-    for arg in args:
-        if skip:
-            skip = False
-        elif arg in ("-C", "-c"):
-            skip = True
-        elif not arg.startswith("-"):
-            return arg.lower()
-    return ""
-
-
-def git_folder_at_run_time(args: list[str]) -> bool:
-    """git -C <folder> with a folder known only at run time, running a subcommand that may write."""
-    folder = any(a == "-C" and i + 1 < len(args) and re.search(RUN_TIME, args[i + 1]) for i, a in enumerate(args))
-    return bool(folder) and git_subcommand(args) not in GIT_READS
-
-
-def cannot_place(command: str) -> bool:
-    """A write the checker can't place: its destination is known only at run time, or another program performs it."""
-    if RUN_TIME_REDIRECT.search(command) or INDIRECT_WRITE.search(command):
-        return True
-    segments = [program_and_arguments(s) for s in re.split(r'[;&|\n]+', command)]
-    writes_later = False
-    for program, args in reversed(segments):
-        plain = [a for a in args if not a.startswith("-")]
-        run_time = [bool(re.search(RUN_TIME, a)) for a in plain]
-        files = operands(program, args)
-        if program in EVERY_ARGUMENT and any(re.search(RUN_TIME, a) for a in files):
-            return True
-        if program == "sed" and any(re.match(r'^-[a-zA-Z]*i', a) or a.startswith("--in-place") for a in args) \
-                and any(re.search(RUN_TIME, a) for a in sed_files(args)):
-            return True
-        if program in LAST_ARGUMENT and run_time and run_time[-1]:
-            return True
-        if program in FIRST_ARGUMENT:
-            named = [args[i + 1] for i, a in enumerate(args[:-1]) if a.lower() in ("-path", "-literalpath", "-filepath")]
-            named += [a.split(":", 1)[1] for a in args if re.match(r'^-(?:path|literalpath|filepath):', a, re.I)]
-            if any(re.search(RUN_TIME, a) for a in (named or plain[:1])):
-                return True
-        if program == "git" and git_folder_at_run_time(args):
-            return True
-        if program in FOLDER_ARGUMENT and any(run_time) and writes_later:
-            return True
-        if program == "xargs" and plain and program_and_arguments(" ".join(plain))[0] in WRITE_PROGRAMS:
-            return True
-        if program == "find" and re.search(r'-(?:delete)\b', " ".join(args)):
-            return True
-        if program == "find":
-            for i, a in enumerate(args):
-                if a in ("-exec", "-execdir", "-ok") and i + 1 < len(args) and \
-                        program_and_arguments(args[i + 1])[0] in WRITE_PROGRAMS:
-                    return True
-        reads_only = program == "git" and git_subcommand(args) in GIT_READS
-        writes_later = writes_later or (program in WRITE_PROGRAMS and not reads_only)
-    return False
 WORKTREE_CHANGE = re.compile(r'\bgit\b[^;&|\n]*?\bworktree\s+(add|move|remove|prune|repair|lock|unlock)\b', re.I)
 MAKES_LINK = re.compile(r'\bmklink\b|\bln\b|-ItemType\s+(?:Junction|SymbolicLink|HardLink)\b', re.I)
 PATH_WORD = re.compile(r'''[^\s'"`;&|<>()=]+''')
@@ -1436,9 +1503,9 @@ def plain_path(path: str) -> str:
     return text[4:] if text.startswith("//?/") else text
 
 
-def real_path(g, path: str) -> str:
+def real_path(path: str) -> str:
     try:
-        return plain_path(g.slash(os.path.realpath(plain_path(path))))
+        return plain_path(paths.slash(os.path.realpath(plain_path(path))))
     except (OSError, ValueError):
         return plain_path(path)
 
@@ -1459,7 +1526,7 @@ def repository_worktrees(common: str) -> list[str]:
 BRACE_LIST = re.compile(r'\{[^}]*$|\{.*(?:,|\.\.)')
 
 
-def wildcard_reaches(g, path: str, own_tree: str, common: str) -> str | None:
+def wildcard_reaches(path: str, own_tree: str, common: str) -> str | None:
     """For a path with wildcards (or braces the shell expands: a list or a range), another worktree inside its fixed
     part, or holding it. A closed brace without a comma or `..`, such as `{lang}`, is plain text; an unclosed one may
     be a list cut at a quote, so it stays a wildcard."""
@@ -1469,10 +1536,10 @@ def wildcard_reaches(g, path: str, own_tree: str, common: str) -> str | None:
     if not wild:
         return None
     prefix = "/".join(parts[:wild[0]]) or "/"
-    for fixed in {g.key(plain_path(prefix)), g.key(real_path(g, prefix))}:
+    for fixed in {paths.key(plain_path(prefix)), paths.key(real_path(prefix))}:
         for tree in repository_worktrees(common):
-            other = g.key(real_path(g, tree))
-            if other != g.key(own_tree) and (other == fixed or other.startswith(fixed.rstrip("/") + "/")
+            other = paths.key(real_path(tree))
+            if other != paths.key(own_tree) and (other == fixed or other.startswith(fixed.rstrip("/") + "/")
                                              or fixed.startswith(other + "/")):
                 return tree
     return None
@@ -1490,8 +1557,8 @@ def expanded(path: str) -> list[str]:
     return found + [path]
 
 
-def same_common(g, one: str | None, other: str | None) -> bool:
-    return bool(one and other) and g.key(plain_path(one)) == g.key(plain_path(other))
+def same_common(one: str | None, other: str | None) -> bool:
+    return bool(one and other) and paths.key(plain_path(one or "")) == paths.key(plain_path(other or ""))
 
 
 def merged(main: Path, ref: str) -> bool:
@@ -1502,16 +1569,16 @@ def merged(main: Path, ref: str) -> bool:
         return False
 
 
-def other_worktrees(g, own_tree: str, common: str) -> str:
+def other_worktrees(own_tree: str, common: str) -> str:
     """The repository's other worktrees with their branch, and which are merged into the main checkout's branch or
     have lost their folder, so the agent can suggest removing stale ones; nothing when they can't be read."""
     try:
-        return describe_worktrees(g, own_tree, common)
+        return describe_worktrees(own_tree, common)
     except (OSError, ValueError):
         return ""
 
 
-def describe_worktrees(g, own_tree: str, common: str) -> str:
+def describe_worktrees(own_tree: str, common: str) -> str:
     shared = Path(plain_path(common))
     main = shared.parent if shared.name.lower() == ".git" else None
     head = lambda folder: (folder / "HEAD").read_text(encoding="utf-8").strip() if (folder / "HEAD").is_file() else ""
@@ -1519,7 +1586,7 @@ def describe_worktrees(g, own_tree: str, common: str) -> str:
                           else "unknown")
     main_branch = branch(head(shared)) if main else ""
     found, missing, linked = [], False, False
-    if main and g.key(real_path(g, str(main))) != g.key(own_tree):
+    if main and paths.key(real_path(str(main))) != paths.key(own_tree):
         found.append(f"{main} (the main checkout, branch {main_branch})")
     listed = shared / "worktrees"
     for entry in sorted(listed.iterdir()) if listed.is_dir() else []:
@@ -1528,7 +1595,7 @@ def describe_worktrees(g, own_tree: str, common: str) -> str:
             ref = head(entry)
         except OSError:
             continue
-        if g.key(real_path(g, str(tree))) == g.key(own_tree):
+        if paths.key(real_path(str(tree))) == paths.key(own_tree):
             continue
         notes = [f"branch {branch(ref)}"]
         if not tree.is_dir():
@@ -1592,22 +1659,22 @@ def git_elsewhere(event: dict) -> str | None:
             "tell which checkout it changes. Use `git -C <folder>` (or run it from that folder) and retry.")
 
 
-def worktree_changes(event: dict, project) -> list:
+def worktree_changes(event: dict, project: paths.Project) -> list:
     """Adding, moving or removing worktrees changes which checkouts exist: a protected operation of its own."""
     found = WORKTREE_CHANGE.search(unquoted(shell_command(event)))
     return [("git", project.root or project.cwd, f"`git worktree {found[1].lower()}`")] if found else []
 
 
-def another_worktree(event: dict, targets: list, project, g) -> str | None:
+def another_worktree(event: dict[str, Any], targets: list[Target], project: paths.Project) -> str | None:
     """Offers are read from the session's worktree, so they authorise writes only there (F4). Every place is judged
     where it really lands (links resolved, the session's own folder too), and a shell command that writes is also
     judged by every path it names, since the checker can't follow every way a shell reaches a file. Records and output
     of another worktree stay writable when reached directly. Only worktrees of the session's own repository count."""
     if not project.root:
         return None
-    own_root = real_path(g, project.root)
-    own_tree = g.worktree(own_root) or own_root
-    common = g.common_dir(own_tree)
+    own_root = real_path(project.root)
+    own_tree = paths.worktree(own_root) or own_root
+    common = paths.common_dir(own_tree)
     if not common:
         return None
     command = shell_command(event)
@@ -1616,30 +1683,30 @@ def another_worktree(event: dict, targets: list, project, g) -> str | None:
         return ("workflow-axa: this command writes to a place known only while it runs (a variable, command output, "
                 "xargs, find -exec, a script it runs or an inline program), so the checker can't tell which worktree "
                 "it changes; this repository has more than one. Write each destination as an explicit path in a plain "
-                "command and retry." + other_worktrees(g, own_tree, common))
+                "command and retry." + other_worktrees(own_tree, common))
     places = [(where, label, kind == "path") for kind, where, label in targets
-              if kind in ("path", "git") and g.is_absolute(plain_path(where))]
+              if kind in ("path", "git") and paths.is_absolute(plain_path(where))]
     only_records = all(kind == "path" and project.is_record(where) for kind, where, _ in targets)
     if command and targets and (MAKES_LINK.search(command) or not only_records):
         cwd = str(event.get("cwd") or project.cwd)
         for word in PATH_WORD.findall(placed_text(command)):
             word = re.sub(r'^-[\w-]+:', '', word)
             if ('/' in word or '\\' in word) and '$' not in word:
-                places.append((word if g.is_absolute(word) else g.absolute(word, cwd), f"`{word}` in this command",
+                places.append((word if paths.is_absolute(word) else paths.absolute(word, cwd), f"`{word}` in this command",
                                False))
     for where, label, _ in places:
-        tree = wildcard_reaches(g, where, own_tree, common)
+        tree = wildcard_reaches(where, own_tree, common)
         if tree:
             return (f"workflow-axa: {label} uses a wildcard that can reach another worktree ({tree}) than this "
                     f"session's ({project.root}); an approval given here doesn't cover it. Name the files explicitly, "
-                    "or start the session in that worktree and retry." + other_worktrees(g, own_tree, common))
+                    "or start the session in that worktree and retry." + other_worktrees(own_tree, common))
     places = [(each, label, may_be_record) for where, label, may_be_record in places for each in expanded(where)]
     for where, label, may_be_record in places:
-        real = real_path(g, where)
-        if may_be_record and g.key(real) == g.key(plain_path(where)) and project.is_record(where):
+        real = real_path(where)
+        if may_be_record and paths.key(real) == paths.key(plain_path(where)) and project.is_record(where):
             continue
-        tree = g.worktree(real)
-        if tree and g.key(tree) != g.key(own_tree) and same_common(g, g.common_dir(tree), common):
+        tree = paths.worktree(real)
+        if tree and paths.key(tree) != paths.key(own_tree) and same_common(paths.common_dir(tree), common):
             return (f"workflow-axa: {label} is in another worktree ({tree}) than this session's "
                     f"({project.root}); an approval given here doesn't cover it. To work there, start the session "
                     "in that worktree (or move into it, as EnterWorktree does), present its offer there and retry.")
@@ -1663,6 +1730,16 @@ def operation_help(name: str, unusable: list[tuple[dict, str]]) -> str:
             "or the offer sent through a message tool, approves nothing.")
 
 
+def other_task(label: str, rel: str, offer: dict, task: str | None) -> str:
+    """S1: an approved offer covers the file, but it belongs to another task than this session's."""
+    here = f"this session is on task {task}" if task else "this session is on no task yet"
+    return (f"workflow-axa: {label} needs an approved offer of this session's task that lists {rel}. Approved offer "
+            f"#{offer['id']} of task {offer['task']} lists it, but {here}, and an approval authorises only sessions "
+            f"on its own task. The session moves onto a task when the owner names it (docs/plans/{offer['task']}) or "
+            f"when that task's offer is presented here and answered (`record.py offer present docs/plans/{offer['task']} "
+            f"{offer['id']}`). Task records stay writable.")
+
+
 def no_offer(label: str, rel: str, why: list[str], usable: list[dict], any_offer: bool) -> str:
     """Live offers that failed to validate come first, newest first, because their reasons explain the refusal; then
     approved offers that cover other files. Superseded and revoked offers are left out."""
@@ -1684,11 +1761,13 @@ def no_offer(label: str, rel: str, why: list[str], usable: list[dict], any_offer
 
 
 def is_write_tool(event: dict) -> bool:
+    """Every tool this hook is registered for and checks: a failure refuses it (R4). Skill is checked for its
+    required reads."""
     tool = str(event.get("tool_name") or "")
-    if tool in WRITE_TOOLS:
+    if tool in WRITE_TOOLS or tool == "Skill":
         return True
     try:
-        return tool.startswith("mcp__") and bool(gate().MCP_WRITE.search(tool.rsplit("__", 1)[-1]))
+        return tool.startswith("mcp__") and bool(shell.MCP_WRITE.search(tool.rsplit("__", 1)[-1]))
     except Exception:
         return tool.startswith("mcp__")  # can't tell: treat as a write
 
@@ -1702,16 +1781,45 @@ def main() -> int:
         return 0
     if event.get("hook_event_name", "PreToolUse") != "PreToolUse":
         return 0
+    started, tool = time.monotonic(), str(event.get("tool_name") or "")
     try:
         problem = problem_for(event)
         if problem is LEGACY:
-            return run_legacy(event)
+            problem = legacy_decision(event)
     except Exception as error:  # fail closed for every recognised write, with a diagnosis
+        store.log_event("approval", tool, "deny" if is_write_tool(event) else "allow", "internal-error", error, started)
         if is_write_tool(event):
-            return deny(f"workflow-axa: the offer checker failed ({type(error).__name__}: {error}), so writes pause. "
+            return refuse(f"workflow-axa: the offer checker failed ({type(error).__name__}: {error}), so writes pause. "
                         "Reading stays available; an approval that still validates is not asked again once it works.")
         return 0
-    return deny(problem) if problem else 0
+    if problem:
+        store.log_event("approval", tool, "deny", reason_code(problem), started=started, detail=problem)
+        return refuse(problem)
+    return 0
+
+
+def legacy_decision(event: dict) -> str | None:
+    """run_legacy's refusal text, or None when it allows; its exceptions reach main()."""
+    import contextlib
+    import io
+    out = io.StringIO()
+    with contextlib.redirect_stdout(out):
+        run_legacy(event)
+    text = out.getvalue()
+    return json.loads(text)["hookSpecificOutput"]["permissionDecisionReason"] if text.strip() else None
+
+
+REASON_CODES = (("is a write, and", "read-only"), ("can't place this write", "unplaced"),
+                ("needs an approved offer", "no-offer"),
+                ("protected operation", "protected-operation"), ("only the hooks write", "protected-place"),
+                ("only the owner", "owner-only"), ("AGENTS.md lets only the owner", "owner-only"),
+                ("offer record", "offer-record"), ("another worktree", "other-worktree"), ("install", "install"),
+                ("stopped the work", "paused"), ("CSS", "css"), ("read these whole", "required-read"),
+                ("could not be read", "transcript-unreadable"))
+
+
+def reason_code(problem: str) -> str:
+    return next((code for fragment, code in REASON_CODES if fragment in problem), "refused")
 
 
 if __name__ == "__main__":

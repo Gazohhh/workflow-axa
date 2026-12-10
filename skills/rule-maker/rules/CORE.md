@@ -6,7 +6,7 @@ Shared standards for new and meaningfully changed work. They do not authorize a 
 
 Inspect the actual implementation, callers, local changes, applicable rules and versions. Memory and old plans are leads, not authority (POLICY.md). Establish rules readiness before implementation planning. Investigate facts; use the workflow's grilling for user-owned decisions. Preserve the separate setup, implementation and publication approvals. New instructions do not reopen settled decisions unless their substance changes.
 
-Make one coherent change with related tests and documentation. Preserve user edits, supported behavior and project ownership boundaries. Improving touched code is not permission to refactor unrelated code, run bulk formatting, install dependencies or upgrade frameworks.
+Make one coherent change with related tests and documentation. Preserve user edits, supported behavior and project ownership boundaries. Improving touched code is not permission to refactor unrelated code, run bulk formatting or upgrade frameworks. **Never install anything** unless the owner's latest words explicitly allow it or you link an existing install into a worktree.
 
 ## Prefer necessary, understandable code — default
 
@@ -36,4 +36,4 @@ Use version-compatible checks and targeted regression/characterization tests. Ex
 
 Reuse task records, preserve revision history and follow the shared artifact policy. Retain necessary proof rather than redundant build copies; do not delete unfamiliar/live files or recreate reusable tools per task. Pass exact scope, rules and permissions to workers; inspect their results and label self-review honestly. A readiness result is neither authenticated approval nor proof of good code.
 
-For application UI, apply DESIGN.md and the local ui-design route before dependent work, small edits included. DESIGN.md is the one place that defines styling authority, reuse of existing classes and IDs, and the question to ask when nothing matches. Preserve existing interfaces. Selection, accessibility, preview limits and design/release acceptance remain distinct.
+For application UI, apply DESIGN.md (sole owner of styling authority, class and ID reuse, and the no-match question) and the local ui-design route before dependent work, small edits included. Preserve existing interfaces. Selection, accessibility, preview limits and design/release acceptance remain distinct.

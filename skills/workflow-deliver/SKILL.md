@@ -40,7 +40,7 @@ A review note is not an open review finding (`../code-review/SKILL.md` "What cou
 
 ## 3. Checks
 
-For every required check: did it run, on which state, with what result? Rerun a stale or missing check only during active work when approved, safe and within `workflow/ARTIFACTS.md` limits. After stop, pause or cancel, start no checks, docs_check included; record the gap. Never skip or weaken a required check.
+For every required check: did it run, on which state, with what result? During active work, run the full planned checks once on the final tree, slow suites included (execute ran only the affected checks per ticket), unless a run on these exact final files already exists, and compare failures by name with the task baseline (`workflow/scripts/compare_failures.py`): a failure the baseline lacks is new. Rerun a stale or missing check only during active work when approved, safe and within `workflow/ARTIFACTS.md` limits. After stop, pause or cancel, start no checks, docs_check included; record the gap. Never skip or weaken a required check.
 
 ## 4. Files and documents
 

@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+
+import hook_harness
 from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,11 +96,17 @@ def tearDownModule():
 
 
 def run_hook(event, process_cwd=None) -> dict | None:
-    result = subprocess.run([sys.executable, "-X", "utf8", "-I", str(HOOK), '--hook-protocol=1'], input=json.dumps(event),
-                            capture_output=True, text=True, encoding="utf-8", cwd=process_cwd,
-                            env={**os.environ, "WORKFLOW_AXA_GATE_CACHE": CACHE.name})
-    assert result.returncode == 0, result.stderr
-    return json.loads(result.stdout)["hookSpecificOutput"] if result.stdout.strip() else None
+    """The gate's decision, in this process (tests/hook_harness.py, 2.16); the *AsProcess classes below run real
+    processes. A test class that points HOOK at another hook (test_approval_hook's reuse of these cases) runs that
+    hook as a process, as before."""
+    if Path(HOOK) != hook_harness.GATE:
+        return hook_harness.gate_process(event, CACHE.name, process_cwd, Path(HOOK))
+    return hook_harness.run_gate(event, CACHE.name, process_cwd)
+
+
+def run_hook_process(event, process_cwd=None) -> dict | None:
+    """The gate as the host starts it."""
+    return hook_harness.gate_process(event, CACHE.name, process_cwd, HOOK)
 
 
 class PhaseGateHookTests(unittest.TestCase):
@@ -413,11 +421,14 @@ class ApprovalGateTests(unittest.TestCase):
                                 ("Bash", {"command": f"echo x > docs/plans/{TASK}/notes.md"}),
                                 ("Bash", {"command": f"python -X utf8 -I D:/x/record.py set-line docs/plans/{TASK}/PLAN.md a b"}),
                                 ("PowerShell", {"command": f"Set-Content -Path docs/plans/{TASK}/x.md -Value y"}),
-                                ("Bash", {"command": "echo x > /dev/null; ls 2> err.log; ls 2>&1 | tee /tmp/x.log"}),
+                                # Hook audit 2026-12 (T1): `2> f` writes f too, so the error log goes to output here;
+                                # `ls 2> err.log` in the project is now refused (asserted below).
+                                ("Bash", {"command": f"echo x > /dev/null; ls 2> .artifacts/{TASK}/err.log; ls 2>&1 | tee /tmp/x.log"}),
                                 ("Bash", {"command": "git status && git diff && git log -1 && git checkout main"}),
                                 ("PowerShell", {"command": "Get-Content src/a.ts; Remove-Item $env:TEMP\\x.txt"})):
             with self.subTest(tool=tool_name, data=data):
                 self.assertIsNone(self.fire(rows, tool_name, data))
+        self.assertIsNotNone(self.fire(rows, "Bash", {"command": "ls 2> err.log"}))
 
     def test_a_resumed_session_finds_the_quote_in_an_earlier_transcript(self):
         self.task(TASK, APPROVED)
@@ -1304,7 +1315,10 @@ class ApprovalGateTests(unittest.TestCase):
         self.assertEqual(run_hook(event)["permissionDecision"], "deny")  # direct canonical edits fail closed
         push = dict(event, tool_name="Bash", tool_input={"command": "git push"})
         self.assertEqual(run_hook(push)["permissionDecision"], "deny")  # review: git writes too
-        self.assertIsNone(run_hook(dict(event, tool_name="Bash", tool_input={"command": "echo x > src/a.ts"})))
+        # Hook audit 2026-12 (R4): a shell write fails closed too; it was allowed before.
+        shell = run_hook(dict(event, tool_name="Bash", tool_input={"command": "echo x > src/a.ts"}))
+        self.assertEqual(shell["permissionDecision"], "deny")
+        self.assertIn("could not be read", shell["permissionDecisionReason"])
         self.assertIsNone(self.fire([ROUTER], "Edit", {"file_path": self.code}, transcript=False))
 
 
@@ -1536,10 +1550,6 @@ class RequiredReadTests(unittest.TestCase):
                 self.assertIsNone(self.fire([say('standalone rendering')], 'Bash', command))
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class ControlIntentTests(unittest.TestCase):
     """Kit-preview test (rc.32): an approval after a plan-only pause was refused until "continue"."""
 
@@ -1658,3 +1668,18 @@ class ControlIntentTests(unittest.TestCase):
                       'The approval list should show older approvals.'):
             self.assertIsNone(self.gate.control_intent(words), words)
 
+
+# Process smoke (2.16): the classes above decide in this process; these few of their cases run as the host starts the
+# hook, so the process wiring (stdin, -I, --hook-protocol, exit code, the process's working folder) stays tested.
+PhaseGateHookTestsAsProcess = hook_harness.process_smoke(
+    PhaseGateHookTests, ("test_hooqd_session_is_blocked_before_code_and_push",
+                         "test_a_drive_letter_path_never_resolves_into_the_process_folder"),
+    {f"{__name__}.run_hook": run_hook_process})
+ApprovalGateTestsAsProcess = hook_harness.process_smoke(
+    ApprovalGateTests, ("test_an_approved_task_allows_code_edits_shell_writes_and_git",
+                        "test_shell_writes_into_project_files_are_gated"),
+    {f"{__name__}.run_hook": run_hook_process})
+
+
+if __name__ == "__main__":
+    unittest.main()

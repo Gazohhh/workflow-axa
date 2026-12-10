@@ -1,8 +1,10 @@
 """Read evidence from a host transcript: which files were read whole, in this context, and which phases loaded.
 
-A library, not a hook (T20 of docs/plans/2026-11-15-workflow-redesign): phase_gate.py's ReadEvidence uses
-scan_reads for the required-read and report-guide checks that approval.py keeps. The functions are the ones the
-removed Stop hook (plain_reply.py) held, unchanged; the per-phase READS table came from the removed phase_reads.py.
+A library, not a hook (T20 of docs/plans/2026-11-15-workflow-redesign): lib/checks.py's ReadEvidence uses
+scan_reads for the required-read and report-guide checks that approval.py keeps. The typed-command, task-path and
+shell-write parsing comes from hooks/lib (audit 2026-12, A6), so this file no longer loads phase_gate.py. The
+functions are the ones the removed Stop hook (plain_reply.py) held, unchanged; the per-phase READS table came from the
+removed phase_reads.py.
 """
 from __future__ import annotations
 
@@ -12,7 +14,13 @@ import json
 import os
 import re
 import shlex
+import sys
 from pathlib import Path
+
+if os.path.dirname(os.path.abspath(__file__)) not in sys.path:  # -I leaves the script's folder off sys.path (lib/)
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+from lib import shell as _shell, transcript as _transcript  # noqa: E402
 
 EDIT_TOOLS = ("Edit", "Write", "MultiEdit", "NotebookEdit")
 
@@ -21,25 +29,12 @@ TDD = 'tdd/SKILL.md'
 CODE_REVIEW = 'code-review/SKILL.md'
 READS = {
     'workflow-clarify': ('grilling/SKILL.md',) + UI[:2],
-    'workflow-specify': ('codebase-map/TASK-REPORT.md', 'workflow/WRITING.md', 'codebase-map/FLOWCHART-DESIGN.md') + UI[:2] + (UI[3],),
+    # TASK-REPORT.md and FLOWCHART-DESIGN.md are report guides only (lib/checks.py REPORT_GUIDES, checked when the report
+    # renders); specify lists only what its own steps need (audit 2026-12, task 3d).
+    'workflow-specify': ('workflow/WRITING.md',) + UI[:2] + (UI[3],),
     'workflow-execute': ('workflow/AUDIT.md', TDD, CODE_REVIEW) + UI[:3],
     'workflow-deliver': ('workflow/WRITING.md', 'codebase-map/TASK-REPORT.md', 'codebase-map/FLOWCHART-DESIGN.md', UI[3]),
 }
-
-
-GATE_LOAD_ERRORS = (SyntaxError, ImportError, OSError, AttributeError)
-
-
-@functools.lru_cache(maxsize=1)
-def gate_module():
-    """phase_gate.py, loaded once per process: it owns the typed-command, task-path and shell-write parsing.
-    phase_gate passes itself to scan_reads instead, so its own process never loads it twice. Raises one of
-    GATE_LOAD_ERRORS when the file is missing or broken; main() then stays silent."""
-    import importlib.util
-    spec = importlib.util.spec_from_file_location('phase_gate_stop', Path(__file__).with_name('phase_gate.py'))
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
 
 
 @functools.lru_cache(maxsize=1)
@@ -63,6 +58,17 @@ def own_skill(name: str) -> str | None:
 def phase_reads_table() -> tuple[dict, set]:
     """The package files each phase names as its references (moved here from phase_reads.py at T20)."""
     return READS, set(UI)
+
+
+TYPED_SKILL = re.compile(r'<command-name>\s*/([\w:-]+)\s*</command-name>|^\s*/([\w:-]+)(?:\s|$)')
+ROUTE_LINE = re.compile(r'^[ \t>*_`]*(?:Route:\s*(Inspect)\b|(Recipe):)', re.M | re.I)
+
+
+def typed_skill(text: str) -> str | None:
+    """The package skill a typed owner message starts (`/spar`, `/workflow-axa:plan-review`, the host's
+    <command-name> form), or None."""
+    found = TYPED_SKILL.search(text)
+    return own_skill((found.group(1) or found.group(2)).lstrip('/')) if found else None
 
 
 READ_VERB = re.compile(r"^\s*(?:cat|type|get-content|gc|more|less|bat)\b", re.I)
@@ -189,21 +195,19 @@ def complete_result(entry: dict, result: dict) -> bool:
         r'\[truncated\]|\d+\s+characters truncated)|^<persisted-output>', text, re.I | re.M)
 
 
-def scan_reads(path: Path, entry_required: bool = True, gate=None) -> dict:
+def scan_reads(path: Path, entry_required: bool = True) -> dict:
     """One pass over the transcript: the phases loaded, read evidence and the visible/TDD/code signals.
     `inputs` is the package-guide evidence, where legacy ID-less calls still count. `complete` holds the paths of
     calls with an ID whose own result is successful and complete. Both restart at compaction.
     `entered` (H2, 2026-11-11) turns true once the session started a workflow (a typed router or phase command, or a
     Skill call of one) or wrote a task record. A path that merely contains "workflow-axa" starts nothing.
     With `entry_required` (this Stop hook), a whole Read of a router or phase SKILL.md loads the phase only after
-    that, and only for the package's copy (phase_gate.package_skill_read). phase_gate passes False for its own
-    report-guide and declared-read checks, which keep the old rule: any whole read loads the phase, and passes
-    itself as `gate` so it is not loaded a second time.
+    that, and only for the package's copy (transcript.package_skill_read). lib/checks.py passes False for its own
+    report-guide and declared-read checks, which keep the old rule: any whole read loads the phase.
     `session` (agreement R12) is wider than `entered`: it also counts a Skill call of any package skill and typed
     text naming one ("workflow-axa:"). It decides whether the Stop checks apply at all. The old match of
     "workflow-axa" anywhere in a tool input, such as a path, no longer counts."""
     reads, _ui = phase_reads_table()
-    gate = gate or gate_module()
     entered = session = False
     loaded: set[str] = set()
     inputs: list[str] = []
@@ -212,13 +216,12 @@ def scan_reads(path: Path, entry_required: bool = True, gate=None) -> dict:
     visible = False
     tdd = False
     code = False
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        try:
-            entry = json.loads(line)
-        except ValueError:
-            continue
-        if not isinstance(entry, dict):
-            continue  # a valid JSON line that is not an entry
+    # The latest package skill started (typed or a Skill call) and the route notice, each with the number of owner
+    # messages seen when it happened (`owner`), for the read-only skill and Inspect checks (approval.read_only_problem).
+    owner = 0
+    skill, skill_at = None, -1
+    route, route_at = None, -1
+    for entry in _transcript.json_entries(path.read_text(encoding="utf-8", errors="replace")):
         content = (entry.get("message") or {}).get("content")
         if entry.get("type") == "system" and entry.get("subtype") == "compact_boundary":
             inputs = []  # the summary does not carry the files' text
@@ -226,9 +229,15 @@ def scan_reads(path: Path, entry_required: bool = True, gate=None) -> dict:
             pending = {}
         if entry.get('isSidechain'):
             continue
-        queued = gate.queued_text(entry) if entry.get("type") == "attachment" else None
-        if queued is not None and gate.TYPED.search(queued):
+        queued = _transcript.queued_text(entry) if entry.get("type") == "attachment" else None
+        if queued is not None and _transcript.TYPED.search(queued):
             entered = True
+        said = queued if queued is not None else _transcript.user_text(entry) if entry.get("type") == "user" else None
+        if said is not None:
+            owner += 1
+            started = typed_skill(said)
+            if started:
+                skill, skill_at = started, owner
         if entry.get("type") == "user":
             for result in content if isinstance(content, list) else []:
                 if not isinstance(result, dict) or result.get('type') != 'tool_result':
@@ -248,34 +257,39 @@ def scan_reads(path: Path, entry_required: bool = True, gate=None) -> dict:
                 typed = content if isinstance(content, str) else '\n'.join(
                     str(b.get('text', '')) for b in content or [] if isinstance(b, dict) and b.get('type') == 'text')
                 typed = re.sub(r'<system-reminder>.*?</system-reminder>', ' ', typed, flags=re.S)
-                if gate.TYPED.search(typed):
+                if _transcript.TYPED.search(typed):
                     entered = True
                 if 'workflow-axa:' in typed:
                     session = True
         if entry.get("type") != "assistant" or not isinstance(content, list):
             continue
         for block in content:
+            if isinstance(block, dict) and block.get("type") == "text":
+                for found in ROUTE_LINE.finditer(str(block.get("text", ""))):
+                    route, route_at = ("inspect" if found.group(1) else "recipe"), owner
             if not isinstance(block, dict) or block.get("type") != "tool_use":
                 continue
             data = block.get("input") or {}
             if block.get("name") == "Skill":
-                skill = own_skill(str(data.get("skill", "")).lstrip("/"))
-                session = session or skill is not None
-                entered = entered or skill == "workflow" or skill in gate.PHASES
-                if skill in reads:
-                    loaded.add(skill)
+                called = own_skill(str(data.get("skill", "")).lstrip("/"))
+                session = session or called is not None
+                entered = entered or called == "workflow" or called in _transcript.PHASES
+                if called in reads:
+                    loaded.add(called)
+                if called:
+                    skill, skill_at = called, owner
             # E5: the router's fallback, "or read its SKILL.md in full", loads the phase too. For the Stop hook only
             # in a session that already started a workflow or wrote a task record (H2).
-            loads = block.get("name") == "Read" and (not entry_required or (entered and gate.package_skill_read(data)))
+            loads = block.get("name") == "Read" and (not entry_required or (entered and _transcript.package_skill_read(data)))
             if loads and not block.get('id'):
                 read = whole_reads(block)
                 loaded.update(name for name in reads if read.endswith(f"/{name}/SKILL.md"))
             if block.get("name") in EDIT_TOOLS:
-                entered = entered or bool(gate.TASK_PATH.search(
+                entered = entered or bool(_transcript.TASK_PATH.search(
                     str(data.get("file_path") or data.get("notebook_path") or "").replace("\\", "/") + "/"))
             elif block.get("name") in ("Bash", "PowerShell"):
-                entered = entered or any(kind == 'path' and gate.TASK_PATH.search(where + '/') for kind, where, _ in
-                                         gate.shell_writes(str(data.get('command', '')), str(entry.get('cwd') or ''),
+                entered = entered or any(kind == 'path' and _transcript.TASK_PATH.search(where + '/') for kind, where, _ in
+                                         _shell.shell_writes(str(data.get('command', '')), str(entry.get('cwd') or ''),
                                                            block.get("name") == "PowerShell"))
             # Detect explicit task metadata, not the mere presence of "screen_change": "not-needed".
             plain = json.dumps(block.get("input", {})).replace('\\"', '"')
@@ -294,7 +308,9 @@ def scan_reads(path: Path, entry_required: bool = True, gate=None) -> dict:
             else:
                 inputs.append(read)  # legacy ID-less transcripts: best-effort call evidence only
     return {'loaded': loaded, 'inputs': inputs, 'complete': complete, 'visible': visible, 'tdd': tdd, 'code': code,
-            'entered': entered, 'session': session or entered}
+            'entered': entered, 'session': session or entered,
+            'skill': skill, 'skill_turns': owner - skill_at if skill else None,
+            'inspect': route == 'inspect' and route_at == owner}
 
 
 def unread_files(path: Path, found: dict | None = None) -> dict[str, list[str]]:

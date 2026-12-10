@@ -4,6 +4,7 @@ import copy
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -13,6 +14,7 @@ from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
 from links_helper import make_link
+from live_results import evidence_problems
 def load(name,path):
     spec=importlib.util.spec_from_file_location(name,path)
     module=importlib.util.module_from_spec(spec);sys.modules[name]=module;spec.loader.exec_module(module)
@@ -262,7 +264,9 @@ class ReadinessContractTests(unittest.TestCase):
         self.assertEqual(suite['candidate_version'],json.loads((ROOT/'.claude-plugin/plugin.json').read_text())['version'])
         self.assertEqual(len(suite['cases']),40)
         self.assertEqual(len({c['id'] for c in suite['cases']}),40)
-        self.assertTrue(all(c['result']=='NOT_RUN' and c['expected'] and c['preparation'] for c in suite['cases']))
+        self.assertTrue(all(c['expected'] and c['preparation'] for c in suite['cases']))
+        # NOT_RUN until observed; a recorded result needs its candidate and evidence.
+        self.assertEqual({c['id']:evidence_problems(c) for c in suite['cases'] if evidence_problems(c)},{})
 
     def test_workflow_gate_precedes_task_creation(self):
         t=(ROOT/'skills/workflow/SKILL.md').read_text()
@@ -281,4 +285,8 @@ class ReadinessContractTests(unittest.TestCase):
         self.assertTrue((ROOT/'skills/grilling/SKILL.md').exists())
         self.assertFalse((ROOT/'skills/diagram-design').exists())
     def test_rule_module_integrity(self):
-        self.assertEqual(a.validate_library(a.LIBRARY)['rules_version'],'1.9.0')
+        # The library validates and reports the current version: version.json's, which is CHANGES.md's newest entry.
+        current=json.loads((ROOT/'skills/rule-maker/rules/version.json').read_text(encoding='utf-8'))['rules_version']
+        newest=re.search(r'^## (\d+\.\d+\.\d+)\b',(ROOT/'skills/rule-maker/rules/CHANGES.md').read_text(encoding='utf-8'),re.M).group(1)
+        self.assertEqual(current,newest)
+        self.assertEqual(a.validate_library(a.LIBRARY)['rules_version'],current)

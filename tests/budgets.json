@@ -1,0 +1,40 @@
+{
+  "about": "Word budgets the tests enforce, in one place. Each entry: the limit, how it compares (\"at most\": words <= limit; \"below\": words < limit), what it measures and why. Lower a limit freely; raising one is an owner decision recorded in the task that needs it. tools/validate.py keeps its own advisory default ceilings (NOTE lines, never failures); they are not test budgets.",
+  "budgets": {
+    "core_rules": {
+      "limit": 710, "rule": "at most",
+      "measures": "skills/rule-maker/rules/CORE.md, words",
+      "why": "CORE.md is loaded in every session. Raised once from 650 in the 2.9.0 candidate (T11) for the owner's comment rules (649 -> 702 words)."
+    },
+    "engineering_module": {
+      "limit": 450, "rule": "at most",
+      "measures": "each engineering rules module (data-contracts, lifetimes, reliability, testing, security, performance, compatibility), words",
+      "why": "Modules load selectively for one concern; a short module keeps that load cheap."
+    },
+    "spar_skill": {
+      "limit": 1740, "rule": "below",
+      "measures": "skills/spar/SKILL.md, words",
+      "why": "Size reached by the spar rework (1700 before the output read); kept rules are pinned word for word."
+    },
+    "spar_t3": {
+      "limit": 1100, "rule": "below",
+      "measures": "skills/spar/T3.md, words",
+      "why": "Size reached by the spar rework."
+    },
+    "spar_file": {
+      "limit": 760, "rule": "below",
+      "measures": "skills/spar/SPAR-FILE.md, words",
+      "why": "Size reached by the spar rework."
+    },
+    "recipe_step": {
+      "limit": 60, "rule": "at most",
+      "measures": "one numbered step of a recipe in skills/workflow/flows/, words",
+      "why": "Execute copies each step into the todo list as one line (docs/plans/2026-11-19-workflow-speed R5)."
+    },
+    "superpowers_note": {
+      "limit": 65, "rule": "below",
+      "measures": "the duplicate-skills hook's superpowers overlap note, words",
+      "why": "Added to every session while superpowers is on, so it stays one short line with room for the skill names (SP9)."
+    }
+  }
+}

@@ -29,6 +29,28 @@ def load(name, path):
 rr = load("required_reads_under_test", ROOT / "skills/rule-maker/scripts/required_reads.py")
 
 
+class ReportGuidesStayAtRender(unittest.TestCase):
+    """Audit 2026-12 (3d): TASK-REPORT.md and FLOWCHART-DESIGN.md left READS['workflow-specify'] because only the
+    render check (phase_gate.unread_report_guides, REPORT_GUIDES) enforces them; a specify-only session still has
+    to read both before rendering."""
+
+    def test_specify_lists_no_report_guide_and_the_render_still_asks_for_both(self):
+        evidence = load("read_evidence_reads_table", ROOT / "hooks/read_evidence.py")
+        gate = load("phase_gate_reads_table", ROOT / "hooks/phase_gate.py")
+        for guide in ("codebase-map/TASK-REPORT.md", "codebase-map/FLOWCHART-DESIGN.md"):
+            with self.subTest(guide=guide):
+                self.assertNotIn(guide, evidence.READS["workflow-specify"])
+                self.assertIn(guide, gate.REPORT_GUIDES)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "session.jsonl"
+            rows = [ROUTER, {"type": "assistant", "message": {"content": [
+                {"type": "tool_use", "name": "Skill", "input": {"skill": "workflow-axa:workflow-specify"}}]}}]
+            path.write_text("\n".join(json.dumps(r) for r in rows), encoding="utf-8")
+            unread = gate.unread_report_guides(path)
+        self.assertIn("codebase-map/TASK-REPORT.md", unread)
+        self.assertIn("codebase-map/FLOWCHART-DESIGN.md", unread)
+
+
 class ParserTests(unittest.TestCase):
 
     def test_well_formed_declarations(self):
@@ -76,7 +98,7 @@ class ParserTests(unittest.TestCase):
         self.assertFalse(rr.applies(scoped, ["src/other/"]))
 
     def test_docs_check_and_the_gate_use_this_module(self):
-        for rel in ("skills/rule-maker/scripts/docs_check.py", "hooks/phase_gate.py"):
+        for rel in ("skills/rule-maker/scripts/docs_check.py", "hooks/lib/checks.py"):
             text = (ROOT / rel).read_text(encoding="utf-8")
             with self.subTest(file=rel):
                 self.assertIn("required_reads.py", text)
@@ -173,6 +195,9 @@ class ScopedGateTests(unittest.TestCase):
         (plugin / "hooks").mkdir(parents=True)
         for name in ("phase_gate.py", "read_evidence.py"):
             (plugin / "hooks" / name).write_bytes((ROOT / "hooks" / name).read_bytes())
+        import shutil
+        shutil.copytree(ROOT / "hooks" / "lib", plugin / "hooks" / "lib",
+                        ignore=shutil.ignore_patterns("__pycache__"))  # the hooks' shared library (2.16)
         self.rules('<!-- workflow-axa:required-read phases=specify path="tests/README.md" -->')
         self.path.write_text(json.dumps(ROUTER), encoding="utf-8")
         done = subprocess.run([sys.executable, "-X", "utf8", "-I", str(plugin / "hooks/phase_gate.py"), "--hook-protocol=1"],

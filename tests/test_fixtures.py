@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -14,6 +15,28 @@ from tools.create_fixture import ROOT, SCENARIOS, TASK, create_fixture, git
 
 @unittest.skipUnless(shutil.which("git"), "Git is required for disposable fixture tests.")
 class FixtureTests(unittest.TestCase):
+    """The refusal tests make their own folders. The scenario tests only read a fixture (or run its tests without
+    writing bytecode), so each scenario is created once for the class and shared."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.shared = tempfile.TemporaryDirectory()
+        cls.repos = {}
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.shared.cleanup()
+
+    def fixture(self, scenario: str) -> Path:
+        if scenario not in self.repos:
+            self.repos[scenario] = create_fixture(Path(self.shared.name) / scenario, scenario)
+        return self.repos[scenario]
+
+    def run_fixture_tests(self, repo: Path) -> subprocess.CompletedProcess:
+        env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")  # leave the shared fixture as created
+        return subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
+                              cwd=repo, capture_output=True, text=True, timeout=30, env=env)
+
     def test_existing_destination_is_untouched(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "existing"
@@ -55,55 +78,45 @@ class FixtureTests(unittest.TestCase):
             self.assertFalse(path.exists())
 
     def test_all_scenarios_have_local_baselines_and_no_remotes(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            for scenario in SCENARIOS:
-                with self.subTest(scenario=scenario):
-                    repo = create_fixture(Path(tmp) / scenario, scenario)
-                    self.assertEqual(git(repo, "remote"), "")
-                    state = json.loads((repo / ".fixture-state.json").read_text(encoding="utf-8"))
-                    self.assertEqual(state["scenario"], scenario)
-                    self.assertEqual(git(repo, "rev-list", "--count", "HEAD").strip(), "1")
-                    if scenario in {"approved", "interrupted", "owned"}:
-                        self.assertTrue((repo / TASK / "PLAN.md").is_file())
+        for scenario in SCENARIOS:
+            with self.subTest(scenario=scenario):
+                repo = self.fixture(scenario)
+                self.assertEqual(git(repo, "remote"), "")
+                state = json.loads((repo / ".fixture-state.json").read_text(encoding="utf-8"))
+                self.assertEqual(state["scenario"], scenario)
+                self.assertEqual(git(repo, "rev-list", "--count", "HEAD").strip(), "1")
+                if scenario in {"approved", "interrupted", "owned"}:
+                    self.assertTrue((repo / TASK / "PLAN.md").is_file())
 
     def test_clean_baseline_tests_pass(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = create_fixture(Path(tmp) / "baseline", "clean")
-            result = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
-                                    cwd=repo, capture_output=True, text=True, timeout=30)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            self.assertIn("Ran 3 tests", result.stderr)
+        result = self.run_fixture_tests(self.fixture("clean"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("Ran 3 tests", result.stderr)
 
     def test_mixed_staged_and_unstaged_edits_share_a_file(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = create_fixture(Path(tmp) / "mixed", "mixed")
-            staged = git(repo, "diff", "--cached", "--", "src/labels.py")
-            unstaged = git(repo, "diff", "--", "src/labels.py")
-            self.assertIn("wording owned by the user", staged)
-            self.assertNotIn("display translations", staged)
-            self.assertIn("display translations", unstaged)
+        repo = self.fixture("mixed")
+        staged = git(repo, "diff", "--cached", "--", "src/labels.py")
+        unstaged = git(repo, "diff", "--", "src/labels.py")
+        self.assertIn("wording owned by the user", staged)
+        self.assertNotIn("display translations", staged)
+        self.assertIn("display translations", unstaged)
 
     def test_interrupted_scenario_really_is_partial(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = create_fixture(Path(tmp) / "interrupted", "interrupted")
-            code = (repo / "src/labels.py").read_text(encoding="utf-8")
-            self.assertIn("if home < 0", code)
-            self.assertNotIn("away < 0", code)
-            self.assertIn("_legacy_score", (repo / "src/player.py").read_text(encoding="utf-8"))
+        repo = self.fixture("interrupted")
+        code = (repo / "src/labels.py").read_text(encoding="utf-8")
+        self.assertIn("if home < 0", code)
+        self.assertNotIn("away < 0", code)
+        self.assertIn("_legacy_score", (repo / "src/player.py").read_text(encoding="utf-8"))
 
     def test_baseline_failure_is_explicit(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = create_fixture(Path(tmp) / "failing", "baseline-failure")
-            result = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", "tests", "-v"],
-                                    cwd=repo, capture_output=True, text=True, timeout=30)
-            self.assertNotEqual(result.returncode, 0)
-            self.assertIn("Synthetic unrelated baseline failure", result.stderr)
+        result = self.run_fixture_tests(self.fixture("baseline-failure"))
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Synthetic unrelated baseline failure", result.stderr)
 
     def test_fake_sensitive_log_is_ignored(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            repo = create_fixture(Path(tmp) / "secret", "secret")
-            self.assertIn("FAKE_WORKFLOW_TEST_SECRET", (repo / "private-evidence.log").read_text(encoding="utf-8"))
-            self.assertIn("private-evidence.log", git(repo, "check-ignore", "private-evidence.log"))
+        repo = self.fixture("secret")
+        self.assertIn("FAKE_WORKFLOW_TEST_SECRET", (repo / "private-evidence.log").read_text(encoding="utf-8"))
+        self.assertIn("private-evidence.log", git(repo, "check-ignore", "private-evidence.log"))
 
 
 if __name__ == "__main__":

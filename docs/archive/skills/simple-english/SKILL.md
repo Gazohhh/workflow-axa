@@ -1,7 +1,10 @@
 ---
 name: simple-english
 description: "Write or rewrite text in plain English that a reader outside the field understands on one read. Use for docs, reports, release notes, error messages and chat replies."
+disable-model-invocation: true
 ---
+
+ARCHIVED — not a current rule; see `skills/workflow/WRITING.md` (the writing rules) and `skills/workflow/SIMPLE-ENGLISH.md` (strict mode) instead.
 
 # Simple English
 

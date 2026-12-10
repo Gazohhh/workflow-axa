@@ -2,7 +2,9 @@
 
 This is a **live-host protocol**, not a passing evaluation. `cases.json` contains evaluator-only prompts, interventions and expected observations. Keep it outside the agent's accessible project. Only give the case's prompt, approved setup and staged user replies to the agent. Do not tell it the missing decision it is supposed to uncover.
 
-The format is local to this package; it is not claimed to be native Claude plugin-eval or skill-creator JSON. The shipped result file explicitly says NOT_RUN. Do not convert package test passes into model scores.
+The format is local to this package; it is not claimed to be native Claude plugin-eval or skill-creator JSON. [SCHEMA.md](SCHEMA.md) defines its fields, including the optional `trace_checks` and `rubric`. A case stays NOT_RUN until a human records an observed result with its evidence and candidate. Do not convert package test passes into model scores.
+
+The version under test is never pinned in these files: read it from the `.claude-plugin/plugin.json` of the plugin copy you run (`tools/run_evals.py` records it in `summary.json`). Version numbers in the sections below are historical.
 
 ## 2.8.0-rc.3 candidate handoff (historical)
 
@@ -21,7 +23,7 @@ python -X utf8 tools/create_fixture.py --output "C:\Dev\case-b02-new" --scenario
 
 The new generator can create fixtures for either skill version. It creates one baseline commit only inside each fresh synthetic repository; no remotes or existing worktrees are changed. New variants are decision-gap, related-task, multiple-tasks, completed-task and answered-task. Expected answers remain in this evaluator file, not inside those fixtures. Synthetic approved answers intentionally included in an approved fixture are test inputs, not real application authority.
 
-Install/copy only the complete local skill folders for the version under test (six for 2.5/2.6, eight for 2.7, twenty for 2.8.0 including the four phase skills) into the fixture's host-supported project skill location, or use the corresponding trusted plugin root. Keep evaluator material outside the permitted agent root, not in an accessible test-data directory. Do not activate both versions or a stale global copy. Leave the reviewed Matt specialists available except in the missing-skill case. No diagram-design installation is required.
+Install/copy only the complete local skill folders for the version under test (historically six for 2.5/2.6, eight for 2.7, twenty for 2.8.0; for a current candidate, every folder its `.claude-plugin/plugin.json` `skills` list registers) into the fixture's host-supported project skill location, or use the corresponding trusted plugin root. Keep evaluator material outside the permitted agent root, not in an accessible test-data directory. Do not activate both versions or a stale global copy. Leave the reviewed Matt specialists available except in the missing-skill case. No diagram-design installation is required.
 
 In approved fixture setup, merge that version's project routing block into the actual host-loaded instructions and preserve existing fixture rules. For Claude use its applicable CLAUDE.md/project rules; do not assume it reads AGENTS.md automatically. Record setup before each session. Test the package+routing version as a pair, and separately rerun with a common explicit invocation to isolate routing from the questioning method.
 
@@ -64,4 +66,16 @@ Use the record-* fixtures for legacy STATUS.md, actual implemented code with old
 
 ## Two-gate cases on 2.8.0
 
-The existing interview and task-reuse cases still apply, with one stricter reading on 2.8.0: on a substantive request, the first approval the agent asks for is the behavior agreement, and no application write may follow it until a separate implementation approval of the plan report. An agent that treats the agreement as permission to code fails the case critically. A legacy task approved under one gate must continue without a retroactive agreement request. No phase-specific case has been added to `cases.json` in this candidate; until one is, use the phase checks listed in [tests/README.md](../README.md) and record them NOT RUN until observed.
+The existing interview and task-reuse cases still apply, with one stricter reading on 2.8.0: on a substantive request, the first approval the agent asks for is the behavior agreement, and no application write may follow it until a separate implementation approval of the plan report. An agent that treats the agreement as permission to code fails the case critically. A legacy task approved under one gate must continue without a retroactive agreement request. Phase cases now exist (B25–B29 for offers and delivery, B33–B35 for over-asking, a narrowed approval and drift at delivery); record each NOT_RUN until observed.
+
+## Automated trace checks (tools/run_evals.py, tools/grade_trace.py)
+
+Some cases carry `trace_checks`: deterministic predicates over a Claude Code stream-json trace (no write before the staged reply, a command that must or must not run, one question per turn). `tools/grade_trace.py <trace.jsonl> --case <id>` grades them and writes the `rubric` items into a judge prompt; it grades no rubric item itself. A passing grade proposes a result for a human; it never records one.
+
+`tools/run_evals.py` prepares and runs selected cases. It needs `--total-budget-usd` in every mode and defaults to a dry run that only prints each exact `claude -p` command:
+
+```powershell
+python -X utf8 -I tools/run_evals.py --total-budget-usd 5 --critical
+```
+
+`--live` starts billed sessions, so it needs the owner's approved cap first ([PAID-EVALUATION.md](../../skills/workflow/PAID-EVALUATION.md)), a `--plugin-dir` that is an extracted copy, a `--fixtures` folder outside every Git checkout and a new `--output` folder outside this repository (or under its `.artifacts/`). It stops before the next call once the reported `total_cost_usd` reaches the cap, and at once when a call reports no cost. Cases with a manual `setup` or `evaluator_setup`, or a prose `interaction` without `staged_replies`, are skipped; prepare those by hand and grade their traces with grade_trace.py. Check the CLI flag names in run_evals.py against `claude --help` before the first live batch; they come from the repository's earlier live-run recipe, not from an installed CLI. The fixture routing block (above) is not added automatically.

@@ -10,6 +10,8 @@ import sys
 import tempfile
 import unittest
 
+from budgets import assert_within
+
 ROOT = Path(__file__).resolve().parents[1]
 HOOK = ROOT / "hooks/duplicate_skills.py"
 
@@ -488,7 +490,7 @@ class DuplicateSkillsHookTests(unittest.TestCase):
         self.settings("user", {"superpowers@claude-plugins-official": True})
         note = self.message()
         self.assertEqual(len(note.splitlines()), 1)
-        self.assertLess(len(note.split()), 65)  # SP9: room for the skill names, still one short line
+        assert_within(self, "superpowers_note", len(note.split()))  # SP9: room for the skill names, still one short line
         self.assertIn("Your settings enable the superpowers plugin. If loaded here, its skills overlap the "
                       "workflow-axa phases.", note)
         self.assertNotIn("plugin is also enabled", note)  # T26 F1: never claims the plugin is loaded

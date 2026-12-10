@@ -1,6 +1,7 @@
 """Diagnose only (T20): at session start, name second copies of workflow-axa skills and explain the ways to resolve
-them. It never blocks, deletes, changes or writes anything. The note also warns when the imported shared rules
-differ from the plugin's, and names an enabled plugin whose process skills overlap the workflow-axa phases.
+them. It never blocks, deletes or changes anything; its one write is a session-start line in the hooks' log. The note
+also warns when the imported shared rules differ from the plugin's, names an enabled plugin whose process skills
+overlap the workflow-axa phases, and (R5) counts the hooks' internal errors logged since the previous session start.
 """
 from __future__ import annotations
 
@@ -195,8 +196,58 @@ def missing_machine_files(root: Path, config: Path) -> str | None:
             'their OK.')
 
 
-def session_start(root: Path, config: Path, duplicates: list[str], event: dict) -> None:
-    notes = []
+def hook_log() -> Path:
+    """The hooks' log, by the same rule as phase_gate.log_path()."""
+    if os.environ.get('WORKFLOW_AXA_HOOK_LOG'):
+        return Path(os.environ['WORKFLOW_AXA_HOOK_LOG'])
+    if os.environ.get('WORKFLOW_AXA_HOME'):
+        return Path(os.environ['WORKFLOW_AXA_HOME']) / 'hook.log'
+    if os.environ.get('WORKFLOW_AXA_GATE_CACHE'):
+        return Path(os.environ['WORKFLOW_AXA_GATE_CACHE']) / 'home' / 'hook.log'
+    return Path.home() / '.workflow-axa' / 'hook.log'
+
+
+def hook_errors() -> str | None:
+    """R5: one line naming the internal hook errors logged since the previous session start, if any; then this
+    session start is marked in the log. Any failure here only drops the line."""
+    try:
+        path = hook_log()
+        try:
+            with open(path, 'rb') as log:
+                log.seek(max(0, log.seek(0, 2) - 1_100_000))
+                lines = log.read().decode('utf-8', errors='replace').splitlines()
+        except FileNotFoundError:
+            lines = []
+        errors = []
+        for line in reversed(lines):
+            try:
+                entry = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(entry, dict):
+                continue
+            if entry.get('decision') == 'session-start':
+                break
+            if entry.get('error') or entry.get('decision') == 'error':
+                errors.append(entry)
+        import datetime as dt
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, 'a', encoding='utf-8') as log:
+            log.write(json.dumps({'time': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
+                                  'hook': 'duplicate_skills', 'tool': '', 'decision': 'session-start',
+                                  'code': 'session-start'}) + '\n')
+        if not errors:
+            return None
+        latest = errors[0]
+        return (f'workflow-axa: the hooks logged {len(errors)} internal error{"s" if len(errors) > 1 else ""} since '
+                f'the previous session started (latest: {latest.get("hook")} on {latest.get("tool") or "no tool"}, '
+                f'{str(latest.get("error") or latest.get("code"))[:160]}); details in {path}. Tell the owner.')
+    except Exception:
+        return None
+
+
+def session_start(root: Path, config: Path, duplicates: list[str], event: dict, errors: str | None = None) -> None:
+    notes = [errors] if errors else []
     if duplicates:
         notes.append(duplicate_message(duplicates))
     missing = missing_machine_files(root, config)
@@ -229,9 +280,12 @@ def main() -> int:
         return 0
     kind = event.get('hook_event_name')
     if kind == 'SessionStart':
+        errors = hook_errors()
         config = config_dir()
         if config is not None:
-            session_start(plugin_root(), config, current_duplicates(event), event)
+            session_start(plugin_root(), config, current_duplicates(event), event, errors)
+        elif errors:
+            print(json.dumps({'hookSpecificOutput': {'hookEventName': 'SessionStart', 'additionalContext': errors}}))
     return 0
 
 

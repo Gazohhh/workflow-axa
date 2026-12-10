@@ -4,6 +4,8 @@ description: "Ticket-graph implementation reference only; the workflow never run
 disable-model-invocation: true
 ---
 
+ARCHIVED — not a current rule; see `skills/workflow-execute/SKILL.md` (approved tickets) instead.
+
 **Reference only.** This describes the ticket-graph method for implementing a spec. workflow-axa never runs it as written: `workflow-execute` owns the local version, with tickets in the task's TODO.md and no tracker changes, branches, merges or commits. Use `/workflow` for implementation.
 
 ## The method

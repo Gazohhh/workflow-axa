@@ -44,6 +44,10 @@ SUPERSEDED_BY_T24 = {
     ("skills/workflow/VISUAL-REVIEW.md", "4. The owner asked for this report with *Show revi"):
         ("skills/workflow/VISUAL-REVIEW.md", "present the offer again as `workflow-specify` step 5 says, so the owner "
                                              "can now answer *Approve from this summary* or *Change something*"),
+    # S3 (rule owners): ui-design step 4 restated DESIGN.md rule 1; it now points to the owner.
+    ("skills/ui-design/SKILL.md", "No CSS, inline style or arbitrary visual props whi"):
+        ("skills/ui-design/SKILL.md", "Styling follows the CSS switch as `../rule-maker/rules/DESIGN.md` rule 1 "
+                                      "states it"),
 }
 
 # Speed 2.10 moved these T17 blocks, word for word, into on-demand files; the source keeps a pointer section.
