@@ -231,6 +231,19 @@ class FailuresAreLogged(RuntimeCase):
         with mock.patch.dict(os.environ, {"WORKFLOW_AXA_HOOK_LOG": str(self.base)}):
             self.assertIsNotNone(self.run_hook(Rows().router()))
 
+    def test_a_new_sessions_first_prompt_before_its_transcript_exists_logs_nothing(self):
+        """Live hook.log, 2026-12-10: every session start logged a phase_gate fingerprint-error FileNotFoundError,
+        because the host runs UserPromptSubmit before it writes the session's .jsonl. Nothing was blocked, but the
+        next session start reported hook errors that were not."""
+        event = {"hook_event_name": "UserPromptSubmit", "prompt": "hi", "cwd": str(self.repo),
+                 "transcript_path": str(self.base / "not-written-yet.jsonl")}
+        done = subprocess.run([sys.executable, "-X", "utf8", "-I", str(GATE), "--hook-protocol=1"],
+                              input=json.dumps(event), capture_output=True, text=True, encoding="utf-8",
+                              env={**os.environ, "WORKFLOW_AXA_GATE_CACHE": self.cache,
+                                   "WORKFLOW_AXA_HOME": str(self.home), "WORKFLOW_AXA_HOOK_LOG": str(self.log)})
+        self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
+        self.assertEqual(self.logged(), [])
+
     def test_the_session_start_names_errors_since_the_previous_start(self):
         log = self.base / "elsewhere.log"
         env = {**os.environ, "WORKFLOW_AXA_HOOK_LOG": str(log), "CLAUDE_CONFIG_DIR": str(self.base / "no-config"),

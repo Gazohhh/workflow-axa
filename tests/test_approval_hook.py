@@ -1947,10 +1947,11 @@ class OfferRouteNeverUsesLegacyApproval(ApprovalHookCase):
             return {name for name, m in list(sys.modules.items())
                     if str(getattr(m, "__file__", "") or "").replace("\\", "/").endswith("hooks/phase_gate.py")}
         before = legacy_loaded()
-        patch = mock.patch.dict(os.environ, {"WORKFLOW_AXA_SETTINGS": str(self.settings),
-                                             "WORKFLOW_AXA_HOME": str(self.base / "axa-home")})
-        patch.start()
-        self.addCleanup(patch.stop)
+        for patch in (mock.patch.dict(os.environ, {"WORKFLOW_AXA_SETTINGS": str(self.settings),
+                                                   "WORKFLOW_AXA_HOME": str(self.base / "axa-home")}),
+                      mock.patch.object(module.store, "CACHE_DIR", Path(self.cache))):  # not the shared temp cache
+            patch.start()
+            self.addCleanup(patch.stop)
         approved = self.event(self.presented(), path=self.sessions / "s-unanswered.jsonl")
         self.assertIn("approved offer", module.problem_for(approved))
         rows = self.presented()
@@ -2044,9 +2045,12 @@ class Activation(ApprovalHookCase):
         module = load_hook()
         import io
         from unittest import mock
+        home = self.base / "axa-home"  # the logged crash goes here, never to the real ~/.workflow-axa
         for tool in ("Edit", "Bash", "mcp__notion__create_page"):
             out = io.StringIO()
             with self.subTest(tool=tool), mock.patch.object(module, "problem_for", side_effect=RuntimeError("boom")), \
+                    mock.patch.dict(os.environ, {"WORKFLOW_AXA_HOME": str(home),
+                                                 "WORKFLOW_AXA_HOOK_LOG": str(home / "hook.log")}), \
                     mock.patch("sys.stdin", io.StringIO(json.dumps({"tool_name": tool, "tool_input": {}}))), \
                     mock.patch("sys.stdout", out):
                 module.main()

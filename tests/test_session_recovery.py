@@ -1,10 +1,15 @@
 """Regression journeys from the November 5 approval and waiting incidents."""
 import json
+import os
 import subprocess
 import sys
 import unittest
 
 import test_phase_gate_hook as gate
+
+# The gate's own cache folder for these processes: without it the hook keeps its cache in the system temp folder
+# and its signing key and log in the real ~/.workflow-axa.
+GATE_ENV = {**os.environ, 'WORKFLOW_AXA_GATE_CACHE': gate.CACHE.name}
 
 
 class SessionRecoveryTests(unittest.TestCase):
@@ -53,7 +58,7 @@ class SessionRecoveryTests(unittest.TestCase):
             event = {'hook_event_name': 'PreToolUse', 'tool_name': tool,
                      'tool_input': data, 'cwd': str(self.repo), 'transcript_path': str(self.path)}
             result = subprocess.run([sys.executable, '-I', str(gate.HOOK), '--hook-protocol=999'],
-                                    input=json.dumps(event), capture_output=True, text=True)
+                                    input=json.dumps(event), capture_output=True, text=True, env=GATE_ENV)
             self.assertEqual(result.returncode, 0)
             if reason:
                 output = json.loads(result.stdout)['hookSpecificOutput']
@@ -68,7 +73,7 @@ class SessionRecoveryTests(unittest.TestCase):
         event = {'hook_event_name': 'PreToolUse', 'tool_name': 'Edit', 'tool_input': {'file_path': self.code},
                  'cwd': str(self.repo), 'transcript_path': str(self.path)}
         result = subprocess.run([sys.executable, '-I', str(gate.HOOK)], input=json.dumps(event),
-                                capture_output=True, text=True)
+                                capture_output=True, text=True, env=GATE_ENV)
         self.assertEqual(result.returncode, 0)
         self.assertIn('Restart', result.stdout)
         self.assertIn('deny', result.stdout)

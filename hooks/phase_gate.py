@@ -1199,7 +1199,10 @@ def fingerprints(event: dict) -> int:
                 lines.append((SHOWN_MARK, f'docs/plans/{report.group(1)}/{"reviews/" if "/reviews/" in slash(str(path)) else ""}'
                               f'{path.name}', path))
     elif kind in ('UserPromptSubmit', 'PostToolUse') and event.get('transcript_path'):
-        state = scan(Path(str(event['transcript_path'])), cwd)
+        transcript = Path(str(event['transcript_path']))
+        if not transcript.is_file():  # a new session's first prompt comes before the host writes its transcript
+            return 0
+        state = scan(transcript, cwd)
         if not state['active'] or not state['tasks']:
             return 0
         task = state['tasks'][-1][0]
