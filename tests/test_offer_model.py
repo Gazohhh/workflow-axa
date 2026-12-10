@@ -32,17 +32,22 @@ def _load(name: str, path: Path):
     return module
 
 
+# The hook reads the cache folder once, when it loads. Set it only for the load: discovery imports every test module
+# before any test runs, so a value left in os.environ here leaked into every later module's hook processes and their
+# hook log (test_duplicate_skills_hook then saw "hook errors" at SessionStart).
 _old_cache = os.environ.get("WORKFLOW_AXA_GATE_CACHE")
 os.environ["WORKFLOW_AXA_GATE_CACHE"] = CACHE.name
-hook = _load("approval_model_under_test", ROOT / "hooks/approval.py")
-offers = _load("workflow_axa_offers_model", ROOT / "skills/workflow/scripts/offers.py")
-
-
-def tearDownModule():
+try:
+    hook = _load("approval_model_under_test", ROOT / "hooks/approval.py")
+    offers = _load("workflow_axa_offers_model", ROOT / "skills/workflow/scripts/offers.py")
+finally:
     if _old_cache is None:
         os.environ.pop("WORKFLOW_AXA_GATE_CACHE", None)
     else:
         os.environ["WORKFLOW_AXA_GATE_CACHE"] = _old_cache
+
+
+def tearDownModule():
     CACHE.cleanup()
 
 

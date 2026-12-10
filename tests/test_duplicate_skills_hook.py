@@ -270,7 +270,8 @@ class DuplicateSkillsHookTests(unittest.TestCase):
 
     def test_unknown_home_folder_is_silent(self):
         env = {key: value for key, value in os.environ.items()
-               if key not in ("CLAUDE_CONFIG_DIR", "USERPROFILE", "HOME", "HOMEDRIVE", "HOMEPATH")}
+               if key not in ("CLAUDE_CONFIG_DIR", "USERPROFILE", "HOME", "HOMEDRIVE", "HOMEPATH")
+               and not key.startswith("WORKFLOW_AXA_")}  # those name a machine folder and its hook log too
         env["CLAUDE_PLUGIN_ROOT"] = str(self.plugin)
         result = subprocess.run([sys.executable, "-X", "utf8", "-I", str(HOOK)],
                                 input=json.dumps({"hook_event_name": "SessionStart", "cwd": str(self.base / "empty")}),
