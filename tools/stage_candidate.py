@@ -38,7 +38,8 @@ def fresh(out: Path) -> None:
         def writable(func, path, _):  # git keeps its objects read-only on Windows
             os.chmod(path, stat.S_IWRITE)
             func(path)
-        shutil.rmtree(out, onexc=writable)
+        # onexc is Python 3.12+; before it, onerror takes the same three arguments.
+        shutil.rmtree(out, **({"onexc": writable} if sys.version_info >= (3, 12) else {"onerror": writable}))
     out.mkdir(parents=True)
     (out / MARKER).write_text("disposable; removed after the T26 pilot\n", encoding="utf-8")
 

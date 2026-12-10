@@ -17,7 +17,6 @@ Known gaps are listed in KNOWN_MISSES with the reason; a generated miss outside 
 from __future__ import annotations
 
 import hashlib
-import re
 import threading
 from concurrent.futures import ThreadPoolExecutor
 import os
@@ -128,7 +127,7 @@ def bash_command(rng: random.Random) -> str:
     if shape == 13:
         t = quote(rng, rng.choice(EXISTING + NEW))
         return rng.choice([f"cat > {t} <<'EOF'\nhello\nEOF", f"cat <<EOF > {t}\n$(echo x)\nEOF",
-                           f"tee {t} <<EOF\nx\nEOF", f"cat <<'EOF'\nrm src/a.txt\nEOF"])
+                           f"tee {t} <<EOF\nx\nEOF", "cat <<'EOF'\nrm src/a.txt\nEOF"])
     if shape == 14:
         return rng.choice(['for f in src/*.txt; do rm "$f"; done', 'for f in data/*; do echo x > "$f"; done'])
     if shape == 15:
@@ -169,7 +168,7 @@ def powershell_command(rng: random.Random) -> str:
         f"Invoke-Expression 'Remove-Item {e.strip(chr(39))}'", f"iex \"Set-Content {t.strip(chr(34))} x\"",
         f"& {{ Remove-Item {e} }}", f"Write-Output x 2> {t}", f"Write-Output x *> {t}",
         f"Remove-Item {e}; Set-Content fresh.txt x", "Get-ChildItem src -Filter *.txt | Remove-Item",
-        f"[IO.File]::WriteAllText('fresh.txt', 'x')", f"Copy-Item -Path {e} -Destination {t}",
+        "[IO.File]::WriteAllText('fresh.txt', 'x')", f"Copy-Item -Path {e} -Destination {t}",
         f"Set-Content -Path {t} -Value x", f"Out-File -FilePath {t} -InputObject x",
     ])
 

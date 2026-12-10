@@ -45,6 +45,11 @@ START = time.time() + 600  # transcript times run a little ahead of the files' r
 CLOCK = itertools.count()
 
 
+def real(path: Path) -> str:
+    """A folder's real spelling, forward slashes (8.3 short names expanded, as the hook reports it)."""
+    return Path(os.path.realpath(path)).as_posix()
+
+
 def stamp(seconds: float) -> str:
     return dt.datetime.fromtimestamp(seconds, dt.timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
@@ -1097,7 +1102,7 @@ class OfferStates(InProcessMixin, ApprovalHookCase):
             b = offers.create(other, {**OFFER, "paths": ["README.md"]})
             rows = self.presented()
             rows.owner("yes")
-            rows.owner(f"pick up docs/plans/2026-11-16-readme")
+            rows.owner("pick up docs/plans/2026-11-16-readme")
             rows.owner("stop")
             rows.say(offers.presentation(b, other))
             asked = offers.presentation(b, other, question=True)
@@ -1624,7 +1629,9 @@ class ApprovalsStayInTheirWorktree(InProcessMixin, ApprovalHookCase):
     def test_an_approval_in_the_main_checkout_never_covers_a_linked_worktree(self):
         for data in (self.edit(self.linked), {"content": "x", "file_path": str(self.linked / "src/vat.ts")}):
             with self.subTest(data=data):
-                reason = self.denied(self.approved(), "another worktree", self.linked.as_posix(), self.repo.as_posix(),
+                # Folders are named by their real spelling: on a runner whose temp folder is C:/Users/RUNNER~1 the
+                # hook reports C:/Users/runneradmin, as realpath and Git do.
+                reason = self.denied(self.approved(), "another worktree", real(self.linked), real(self.repo),
                                      tool="Write" if "content" in data else "Edit", data=data)
                 self.assertIn("start", reason)
 

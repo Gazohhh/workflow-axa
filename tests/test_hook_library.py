@@ -165,5 +165,43 @@ class CommandTable(unittest.TestCase):
             self.assertIn(name, c.positioned(position))
 
 
+class ShortNamesCompareEqual(unittest.TestCase):
+    """A Windows 8.3 short name (C:/Users/RUNNER~1, GitHub's runner temp folder) and the long name are one folder.
+    realpath and Git report the long one, so a short spelling used to make a plain SPAR.md look linked and a record in
+    the session's own worktree look like another worktree's (both refused)."""
+
+    def setUp(self):
+        if os.name != "nt":
+            self.skipTest("8.3 short names are Windows only")
+        import ctypes
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.long = Path(tmp.name, "a folder with a long name")
+        self.long.mkdir()
+        buffer = ctypes.create_unicode_buffer(32768)
+        size = ctypes.windll.kernel32.GetShortPathNameW(str(self.long), buffer, len(buffer))
+        if not size or "~" not in buffer.value:
+            self.skipTest("this volume makes no 8.3 short names")
+        self.short = buffer.value
+        sys.path.insert(0, str(ROOT / "hooks"))
+        self.addCleanup(sys.path.remove, str(ROOT / "hooks"))
+        from lib import paths
+        self.paths = paths
+
+    def test_a_short_spelling_becomes_the_long_one(self):
+        long = Path(os.path.realpath(self.long)).as_posix()
+        self.assertEqual(self.paths.key(self.paths.absolute(self.short, "")), self.paths.key(long))
+        not_yet = self.short + "\\docs\\spar\\x\\SPAR.md"  # a file still to be written keeps its own tail
+        self.assertEqual(self.paths.key(self.paths.absolute(not_yet, "")), self.paths.key(long + "/docs/spar/x/SPAR.md"))
+
+    def test_a_plain_file_under_a_short_name_is_plain(self):
+        (self.long / "SPAR.md").write_text("# Spar", encoding="utf-8")
+        self.assertTrue(self.paths.plain_file(self.short + "\\SPAR.md"))
+
+    def test_paths_without_a_short_name_are_untouched(self):
+        for path in ("C:/plain/path", "/home/x~y", "relative~/x", "C:/no~such~folder/x"):
+            self.assertEqual(self.paths.long_name(path), path)
+
+
 if __name__ == "__main__":
     unittest.main()

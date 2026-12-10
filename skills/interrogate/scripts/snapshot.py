@@ -67,7 +67,14 @@ def snapshot_id(repo: Path) -> str:
 
 def is_link(path: Path) -> bool:
     """A symbolic link, or a Windows junction (which Python doesn't report as a link)."""
-    return path.is_symlink() or bool(getattr(os.path, "isjunction", lambda _: False)(path))
+    if path.is_symlink():
+        return True
+    if hasattr(os.path, "isjunction"):  # Python 3.12+
+        return os.path.isjunction(path)
+    try:  # before 3.12, read the reparse tag (Windows only; the attribute is absent elsewhere)
+        return getattr(os.lstat(path), "st_reparse_tag", 0) == getattr(stat, "IO_REPARSE_TAG_MOUNT_POINT", -1)
+    except OSError:
+        return False
 
 
 def remove(path: Path) -> None:

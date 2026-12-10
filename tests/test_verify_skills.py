@@ -877,7 +877,6 @@ console.log(JSON.stringify({ calls, refused, sent }));
         self.assertIn("is missing; copy verify.local.example", result.stderr)
 
     def test_settings_without_a_local_file_are_refused(self):
-        import json
         settings = {**self.BASE, "backend": "http://localhost:8000"}
         result = self.load(settings, None)
         self.assertNotEqual(result.returncode, 0)

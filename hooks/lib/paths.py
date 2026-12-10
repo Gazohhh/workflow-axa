@@ -22,7 +22,7 @@ SPAR_RECORD = re.compile(r'docs/spar/[^/]+/SPAR\.md$', re.I)
 def plain_file(path: str) -> bool:
     """The path reaches the file it names: no link on the way, and the file isn't hard-linked to another name."""
     try:
-        if key(slash(os.path.realpath(path))) != key(slash(os.path.abspath(path))):
+        if key(slash(os.path.realpath(path))) != key(long_name(slash(os.path.abspath(path)))):
             return False
         return not os.path.exists(path) or os.stat(path).st_nlink <= 1
     except (OSError, ValueError):
@@ -90,7 +90,25 @@ def absolute(path: str, base: str) -> str:
     found = re.match(r'^([a-zA-Z]:)(.*)$', p)
     if found:
         drive, p = found.group(1), found.group(2) or '/'
-    return drive + posixpath.normpath(p)
+    return long_name(drive + posixpath.normpath(p))
+
+
+def long_name(path: str) -> str:
+    """A Windows path with its 8.3 short names (C:/Users/RUNNER~1) spelled out, so a short and a long spelling of
+    one folder compare equal; realpath and Git report the long one. Only the part that exists can be expanded; the
+    rest is kept as written. Elsewhere, and for any path without `~`, the path is returned unchanged."""
+    if os.name != 'nt' or '~' not in path or not re.match(r'^[a-zA-Z]:/', path):
+        return path
+    head, rest = path, ''
+    while head and not os.path.exists(head):
+        head, _, name = head.rpartition('/')
+        rest = '/' + name + rest
+        if not head.count('/'):
+            return path
+    import ctypes  # only reached for a path with a short name, so the usual call pays nothing
+    buffer = ctypes.create_unicode_buffer(32768)
+    size = ctypes.windll.kernel32.GetLongPathNameW(head, buffer, len(buffer))  # type: ignore[attr-defined]
+    return slash(buffer.value) + rest if 0 < size < len(buffer) else path
 
 
 def key(path: str) -> str:

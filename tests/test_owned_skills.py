@@ -24,7 +24,7 @@ SOURCE_MENTIONS = re.compile(
     re.IGNORECASE,
 )
 # Lower-case only: the compatibility file DIAGRAM-DESIGN.md keeps its name.
-SOURCE_NAMES_EXACT = re.compile(r"diagram-design")
+SOURCE_NAMES_EXACT = re.compile(r"\bdiagram-design\b")
 TEXT_SUFFIXES = {".md", ".json", ".py", ".txt", ".html", ".css", ".js", ".yaml", ".yml"}
 
 

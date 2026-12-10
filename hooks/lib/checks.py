@@ -8,6 +8,7 @@ from __future__ import annotations
 import importlib.util
 import os
 import re
+import stat
 import subprocess
 import sys
 from pathlib import Path
@@ -17,6 +18,16 @@ from typing import Any
 from .paths import HOOKS, PACKAGE, Project, absolute, is_absolute, key, relative, worktree
 from .session import scan
 from .shell import DELETING, MOVING, SHELLS, git_clean_called, report_operation
+
+
+def _is_junction(path: Path) -> bool:
+    """A Windows junction. Path.is_junction is Python 3.12+; before it, read the reparse tag from lstat."""
+    if hasattr(path, 'is_junction'):
+        return bool(path.is_junction())
+    try:
+        return getattr(os.lstat(path), 'st_reparse_tag', 0) == getattr(stat, 'IO_REPARSE_TAG_MOUNT_POINT', -1)
+    except OSError:
+        return False
 
 
 def bulk_delete(event: dict[str, Any], targets: list[tuple[str, str, str]], project: Project) -> str | None:
@@ -181,7 +192,7 @@ def declared_path(raw: str, root: str, source: str) -> str:
         raise DeclarationError(f'{source} declares path="{raw}", which is not a literal project-root-relative path')
     try:
         base, target = Path(root).resolve(), Path(root).joinpath(*parts)
-        linked = any(link.is_symlink() or getattr(link, 'is_junction', lambda: False)()
+        linked = any(link.is_symlink() or _is_junction(link)
                      for link in (Path(root).joinpath(*parts[:end]) for end in range(1, len(parts) + 1)))
         resolved = target.resolve()
         exists, regular = target.exists(), target.is_file()

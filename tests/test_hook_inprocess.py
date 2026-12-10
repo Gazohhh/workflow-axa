@@ -10,10 +10,9 @@ import sys
 import tempfile
 import time
 import unittest
-from pathlib import Path
 
 from hook_harness import InProcessHook, InProcessMixin, run_subprocess
-from test_approval_hook import OFFER, ROOT, TASK, ApprovalHookCase, Rows, offers
+from test_approval_hook import ROOT, ApprovalHookCase, Rows
 
 T3_DELEGATE = ("Delegated task node:delegated-task:command%3Amcp%3Aabc%3Adelegate-task%3Adef (Review pass) in child "
                "thread thread:delegated-task:command%3Amcp%3Aabc%3Adelegate-task%3Adef [completed]:\nOnly the tests "

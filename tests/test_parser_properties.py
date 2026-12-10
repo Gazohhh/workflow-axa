@@ -191,7 +191,7 @@ def reference_glob(scope: str, entry: str) -> bool:
 
 def covers_differences(scope: str, entry: str) -> set[str]:
     """The listed reasons (COVERS_DIFFERENCES) offers._covers may differ from reference_glob for this pair."""
-    segments, found = scope.split("/"), set()
+    found: set[str] = set()
     if "*" in entry or "?" in entry or entry.endswith("/"):
         found.add("child-glob")  # _covers never lets a glob scope cover a glob or folder entry (C-OFFER-6)
     return found

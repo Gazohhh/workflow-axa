@@ -156,11 +156,20 @@ class HomeResolutionTests(unittest.TestCase):
         self.dir = Path(self.tmp.name)
 
     def call(self, main, *args):
-        # Path.home() and Path('~').expanduser() both resolve through os.path.expanduser; returning the
-        # input unchanged simulates "no home directory" on every OS without reading the real one.
+        # Returning the input unchanged simulates "no home directory" on every OS without reading the real one.
+        # Both spellings are patched: from Python 3.12 Path.expanduser (and Path.home) go through
+        # os.path.expanduser, but before 3.12 pathlib reads the home folder by itself (on POSIX from pwd).
         out, err = io.StringIO(), io.StringIO()
         unresolved = mock.Mock(side_effect=lambda value: value)
+
+        def path_unresolved(path):
+            if path.parts and path.parts[0].startswith('~'):  # what pathlib does when no home is found
+                unresolved(path.parts[0])
+                raise RuntimeError('Could not determine home directory.')
+            return path
         with mock.patch.dict(os.environ, {}, clear=True), mock.patch('os.path.expanduser', unresolved), \
+             mock.patch.object(Path, 'expanduser', path_unresolved), \
+             mock.patch.object(Path, 'home', classmethod(lambda cls: cls('~').expanduser())), \
              contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = main(list(args))
         self.expanded = [c.args[0] for c in unresolved.call_args_list]

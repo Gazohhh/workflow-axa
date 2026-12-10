@@ -304,21 +304,21 @@ def read_events(path: Path, root: Path | None = None) -> list[Event]:
     visible_block: list[str] = []
     awaiting_answer: list[Event] = []
     calls: dict[str, list] = {}
-    for kind, uuid, time, *rest in entries(path, root):
+    for kind, uuid, when, *rest in entries(path, root):
         uuid = uuid or f"line{len(events)}"
         if kind == "typed":
             typed, tasks = rest
             events += awaiting_answer
             awaiting_answer = []
-            events += [Event("task", uuid, task, time=time) for task in tasks]
-            events.append(Event("user", uuid, typed, time=time))
+            events += [Event("task", uuid, task, time=when) for task in tasks]
+            events.append(Event("user", uuid, typed, time=when))
             visible_block = []
         elif kind == "answer":
             tool_ids, answers = rest
             events += awaiting_answer
             awaiting_answer = []
             events += [Event("answer", uuid, tool_id=tool_id, answers=answers, questions=calls.get(tool_id, []),
-                             time=time) for tool_id in tool_ids]
+                             time=when) for tool_id in tool_ids]
             visible_block = []
         else:
             visible, named, tool, asks, carried = rest
@@ -329,13 +329,13 @@ def read_events(path: Path, root: Path | None = None) -> list[Event]:
             if any(not format_2 for _, format_2, _ in found):
                 awaiting_answer = []
             for task, format_2, _ in found:
-                (awaiting_answer if format_2 else events).append(Event("task", uuid, task, time=time))
+                (awaiting_answer if format_2 else events).append(Event("task", uuid, task, time=when))
             if visible.strip():
-                events.append(Event("text", uuid, visible, time=time))
+                events.append(Event("text", uuid, visible, time=when))
                 visible_block.append(visible)
-            events += [Event("offer_shown", uuid, str(offer_id), time=time) for _, _, offer_id in found]
+            events += [Event("offer_shown", uuid, str(offer_id), time=when) for _, _, offer_id in found]
             if tool:
-                events.append(Event("tool", uuid, carried, time=time))
+                events.append(Event("tool", uuid, carried, time=when))
                 visible_block = []
             for tool_id, questions, named_each in asks:
                 asked = [(q, t) for q, named in zip(questions, named_each) if named
@@ -343,12 +343,12 @@ def read_events(path: Path, root: Path | None = None) -> list[Event]:
                 if asked:
                     awaiting_answer = []
                 for _, task in asked:
-                    events.append(Event("task", uuid, task, time=time))
+                    events.append(Event("task", uuid, task, time=when))
                 calls[tool_id] = questions
-                events.append(Event("question", uuid, tool_id=tool_id, questions=questions, time=time))
+                events.append(Event("question", uuid, tool_id=tool_id, questions=questions, time=when))
                 if asked:
                     events.append(Event("offer_asked", uuid, tool_id=tool_id, questions=[q for q, _ in asked],
-                                        time=time))
+                                        time=when))
     return events
 
 

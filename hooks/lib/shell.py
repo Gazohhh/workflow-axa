@@ -15,7 +15,7 @@ import tempfile
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
-from .types import Segment, Target
+from .types import Segment
 from .paths import PACKAGE, absolute, is_absolute, slash, worktree
 from .commands import (CD_COMMANDS, CONTENT_WRITERS, COPIERS, EVERY_ARGUMENT, FIRST_ARGUMENT,  # noqa: F401
                        FIRST_IS_NOT_A_FILE, GIT_READS, GIT_WRITES, INTERPRETERS, KEYWORDS, LAST_ARGUMENT, MOVERS,

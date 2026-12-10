@@ -91,14 +91,9 @@ if __name__ == '__main__':
     sys.stdin = io.StringIO(HOOK_INPUT)
 
 import hashlib
-import importlib.util
-import posixpath
 import re
-import subprocess
-import tempfile
 import time
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
 
 if os.path.dirname(os.path.abspath(__file__)) not in sys.path:  # -I leaves the script's folder off sys.path (lib/)
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

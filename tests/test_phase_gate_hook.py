@@ -556,12 +556,12 @@ class ApprovalGateTests(unittest.TestCase):
                 self.assertIsNotNone(out)
                 self.assertEqual(out['additionalContext'],
                                  f'workflow-axa report fingerprint: {rel} sha256={sha(report)}')
-        for command in (f'cat $UNSET/reviews/plan-r1.html',
+        for command in ('cat $UNSET/reviews/plan-r1.html',
                         f'cd "$UNSET" && cat {rel}',
                         f'cat ../../outside/{rel}',
                         f'cat {task}/reviews/missing.html',
-                        f'cd "$UNSET" && python -c "print(open(\'plan-r1.html\').read())"',
-                        f"python - <<'EOF'\nprint(open('$UNSET/reviews/plan-r1.html').read())\nEOF"):
+                        'cd "$UNSET" && python -c "print(open(\'plan-r1.html\').read())"',
+                        "python - <<'EOF'\nprint(open('$UNSET/reviews/plan-r1.html').read())\nEOF"):
             with self.subTest(unresolved=command):
                 self.assertIsNone(run_hook({'hook_event_name': 'PostToolUse', 'tool_name': 'Bash',
                                             'tool_input': {'command': command}, 'cwd': str(self.repo)}))

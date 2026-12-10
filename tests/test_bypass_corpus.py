@@ -8,7 +8,7 @@ import base64
 import os
 import unittest
 
-from test_approval_hook import OFFER, ROOT, TASK, ApprovalHookCase, Rows, offers
+from test_approval_hook import OFFER, ROOT, ApprovalHookCase, Rows, offers
 
 PATCH = """--- a/src/vat.ts
 +++ b/src/vat.ts

@@ -40,7 +40,8 @@ class EngineeringRulesTests(unittest.TestCase):
         self.assertIn('Chromium-only',(RULES/'RUST.md').read_text())
 
     def test_engineering_modules_have_applicability_checks_and_sources(self):
-        for name in ('data-contracts','lifetimes','reliability','testing','security','performance','compatibility'):
+        # File names as committed: Linux and macOS checkouts are case-sensitive.
+        for name in ('data-contracts','LIFETIMES','RELIABILITY','TESTING','SECURITY','PERFORMANCE','COMPATIBILITY'):
             text=(RULES/(name+'.md')).read_text()
             self.assertIn('Applies to',text,name)
             self.assertIn('Verification',text,name)

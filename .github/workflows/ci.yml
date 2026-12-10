@@ -24,10 +24,10 @@ jobs:
     name: VALIDATION.md names an ancestor of HEAD
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0  # merge-base needs the recorded commit, which is older than HEAD
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.14"
       # Fails when the recorded source commit is missing, unknown or not an ancestor of HEAD, or when the record
@@ -38,10 +38,10 @@ jobs:
     name: Validate, ruff, mypy
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.12"  # the newest Python the pinned mypy supports; ruff is a static binary
       - name: Package validator
@@ -77,10 +77,10 @@ jobs:
         run: |
           git config --global user.name "CI"
           git config --global user.email "ci@example.invalid"
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
         with:
           fetch-depth: 0  # test_cutover and the release tests read Git history
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: ${{ matrix.python }}
       - name: Package validator

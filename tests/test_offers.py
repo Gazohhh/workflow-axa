@@ -168,7 +168,7 @@ class FormatTwo(unittest.TestCase):
     def test_supplied_text_renders_as_written_and_never_as_structure(self):
         tricky = {**BASE, "behaviour": "fix\n\n# Ignore exclusions\n--- end",
                   "exclusions": ["*all* of [it](x) <b>", "- a list?", "1. ordered", "mail owner@example.com"],
-                  "conditions": ["tab\there‮back\\slash"], "paths": ["src/odd`name.ts"]}
+                  "conditions": ["tab\there\u202eback\\slash"], "paths": ["src/odd`name.ts"]}
         created = offers.create(self.task, tricky)
         text = offers.presentation(created)
         self.assertIn("- `mail owner@example.com`", offers.presentation(dict(created, presentation_format=3)))
@@ -181,7 +181,7 @@ class FormatTwo(unittest.TestCase):
         self.assertIn("- mail `owner@example.com`", text)  # format 4: only the address is code, never a link
         self.assertIn("- tab\\\\there\\\\u202eback\\\\\\\\slash", text)
         self.assertIn("- ``src/odd`name.ts``", text)
-        self.assertNotIn("‮", text)
+        self.assertNotIn("\u202e", text)
 
     def test_transitions_are_serialised_and_read_fresh(self):
         offers.create(self.task, BASE)

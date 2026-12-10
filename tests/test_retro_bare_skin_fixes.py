@@ -399,7 +399,8 @@ class StaleWorktrees(ApprovalHookCase):
         for command in ('p=$(printf "%s" x); echo cross > "$p"', "rm -f */vat.ts"):
             with self.subTest(command=command):
                 reason = self.denied(self.approved(), tool="Bash", data={"command": command})
-                self.assertIn(self.nested.as_posix(), reason.replace("\\", "/"))
+                # The real spelling (8.3 short names expanded), as Git lists the worktree.
+                self.assertIn(Path(os.path.realpath(self.nested)).as_posix(), reason.replace("\\", "/"))
                 self.assertIn("branch wf-old, merged into", reason)
                 self.assertIn("git worktree remove", reason)
 

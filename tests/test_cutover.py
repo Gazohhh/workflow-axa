@@ -263,7 +263,8 @@ class RollbackToRc39(unittest.TestCase):
             archive = subprocess.run(["git", "-C", str(ROOT), "archive", RC39, "hooks", "skills"],
                                      capture_output=True, check=True).stdout
             with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
-                tar.extractall(rc39, filter="data")
+                # filter= came in 3.12 and security releases of 3.8-3.11; older 3.10s lack it.
+                tar.extractall(rc39, **({"filter": "data"} if hasattr(tarfile, "data_filter") else {}))
             self.assertFalse((rc39 / "hooks/approval.py").exists())  # really the pre-cutover package
             repo = base / "repo"
             (repo / ".git").mkdir(parents=True)
