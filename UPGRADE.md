@@ -1,4 +1,8 @@
-# Upgrade to workflow-axa 2.17.0
+# Upgrade to workflow-axa 2.18.0
+
+## Upgrade to 2.18.0
+
+Update both the plugin and installed skill copies together and start fresh sessions. Rules 1.10.0 separate development evidence from release gates. Existing offers, mandatory suites and project instructions remain binding. Review blanket test requirements through rule-maker before changing them. No task migration is needed. Older versions ignore planner evidence, so recheck current inputs after a rollback.
 
 ## Upgrade to 2.17.0
 

@@ -33,6 +33,8 @@ Done when the graph has no cycles, every requirement and acceptance item has a t
 
 ## 3. Name the bigger checks
 
+Before naming checks in any offer, apply impact selection in `../workflow/VERIFICATION.md`. Separate the focused development checks from release-only requirements. Include the reason for an expensive suite and its estimated time. Keep a plain copy edit on the minimal route when eligible.
+
 List checks for each group of dependent tickets and whole-feature checks against the agreement: other callers, compatibility, failure journeys, and each safety assumption from clarify as the check that could falsify it. Say what can't be checked and why. Without a test runner, a headless Edge or Chrome probe page can click (`--dump-dom`). Name what each check needs (server, port, device, account) and ask for it in step 5, so a needed check is never dropped silently at delivery.
 
 ## 4. Challenge it (when large or risky)

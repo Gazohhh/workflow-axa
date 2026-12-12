@@ -2,6 +2,10 @@
 
 Newest first. Each entry says what changed and what a project's own rules must be checked for. `scripts/rules_stamp.py` prints the entries newer than a project's `workflow-axa rules checked` line, so an audit after an update looks only at these.
 
+## 1.10.0 (2.18.0, 2026-12-12)
+
+- TESTING.md separates focused development checks from release requirements. **Project action:** identify affected domains and required phases. Review broad triggers before changing them. Existing requirements remain binding.
+
 ## 1.9.2 (2.17.0, 2026-12-12)
 
 - CORE.md allows an exact install covered by a verified task offer. Existing owner-only installation rules still apply. **Project action:** keep stricter policies in place. No automatic installs or approval migration.

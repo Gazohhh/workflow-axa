@@ -59,7 +59,7 @@ Leave out what doesn't apply; write `unknown` rather than inventing. `workflow/S
 
 ## Goal and acceptance
 ## Baseline before this change
-<One full baseline per task, run before the first change. Per check: exact command, working directory, commit plus diff hash, environment (OS, runtime and tool versions), whether it is a slow suite (e2e, browser, device), and each failing test's name with its first error line (`scripts/baseline_state.py record` when it runs). For comparing failures by test name the baseline stays valid after this task's own changes, as long as the environment and base commit are unchanged: when `check` names only the diff, and the diff is this task's own work, reuse it; a changed environment or base commit, or a check that never ran on the base, needs a new baseline.>
+<One focused development baseline per task, run before the first change (VERIFICATION.md). List release-only checks separately. Per check: exact command, working directory, commit plus diff hash, environment (OS, runtime and tool versions), whether it is a slow suite (e2e, browser, device), and each failing test's name with its first error line (`scripts/baseline_state.py record` when it runs). For comparing failures by test name the baseline stays valid after this task's own changes, as long as the environment and base commit are unchanged: when `check` names only the diff, and the diff is this task's own work, reuse it; a changed environment or base commit, or a check that never ran on the base, needs a new baseline.>
 ## Approach and scope
 ## Agreement
 <Agreement: behavior, journeys, scope, exclusions, acceptance, assumptions; the user's answer and date.>

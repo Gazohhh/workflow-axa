@@ -11,6 +11,12 @@
 - Re-run affected checks on the final state after repairs. Distinguish existing failures, new failures, unavailable environments, skipped checks and observed passes.
 - Do not relax assertions, coverage/gate configuration, permissions or approved screenshots to obtain success. A justified test/baseline correction is separately explained and authorized where required.
 
+## Select by impact
+
+Trace the changed contract to its consumers and failure modes. Specify the smallest check that can expose each failure. Label mandatory checks, their triggers and when they run. Keep release-only gates out of ordinary development baselines. Preserve stricter project rules, approved checks and required fresh runs.
+
+For display text with unchanged meaning, check affected locales, interpolation, assertions and rendering risks. A changed price, due date, consent promise or permission requires verification of the underlying rule. Escalate uncertain impact. Avoid blanket browser, database and formal suites for every edit. Recheck only invalidated evidence after repairs when permitted. Apply the workflow's verification guide `../../workflow/VERIFICATION.md` for scheduling and reuse.
+
 ## Defaults and examples
 
 Prefer small, readable tests with isolated data and controlled time/randomness. Avoid excessive mocks, real-time sleeps and assertions that repeat the implementation. A persistence test can write a setting, create a fresh owner and inspect its restored behavior; checking only that a setter was called may miss broken persistence.

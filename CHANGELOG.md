@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.18.0 — Verification by impact (2026-12-12)
+
+- Select development checks from affected behavior. Separate release gates, estimate expensive checks and run independent jobs concurrently when safe.
+- Compare deterministic inputs before reusing verified evidence. Keep failed, uncertain and mandatory checks visible.
+- Includes rules 1.10.0 and guidance for new project rules. See [UPGRADE.md](UPGRADE.md).
+
 ## 2.17.0 — Fewer repeated approvals and reviews (2026-12-12)
 
 - An approved install can survive an unrelated reply and a verified resume. The hook checks the task, command, root and dependency inputs again. Install permission can be withdrawn independently.

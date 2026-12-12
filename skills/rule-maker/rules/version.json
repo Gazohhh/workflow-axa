@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "rules_version": "1.9.2",
-  "package_version": "2.17.0",
+  "rules_version": "1.10.0",
+  "package_version": "2.18.0",
   "entrypoint": "START.md",
   "files": [
     "ANGULAR.md",
@@ -37,7 +37,7 @@
   "sha256": {
     "ANGULAR.md": "fcb9d86836640d125c489e1e66bc48d8eab1bfb80090d75c8137a7f9757ba0b5",
     "CAPACITOR.md": "53faad3b7644081362d7250fcd69be1f69f216dc9c6be3f84594fecc2aa5a588",
-    "CHANGES.md": "d2baebcd98f7a95c1f7a88a78b0bdde39e119118c71cd18f7a492dce06b20142",
+    "CHANGES.md": "0dae60c803472a29a2b028eb8079709bcda25318034947d75f691be12d9fbaba",
     "COMPATIBILITY.md": "fa91efb4a0244b5eaac192152406ea15acddc10cc992facad6031bac8e2a00c0",
     "CORE.md": "008a4081d83e52e30a18fe210d756f15c72fb0d08b454535ea276b6c02c2a24f",
     "DESIGN.md": "b4735fa5588dcfe0266b94580a8a0fe61be0809142c3d1d9c6fb6118eef1373d",
@@ -57,7 +57,7 @@
     "SECURITY.md": "1ea020e7f301f05405c066c077d67a8d77521ef63043bdc14e45b1d53bf25b27",
     "SOURCES.md": "6ebbefd658a097a2fa048668c05bdf5c1e0e4ce421f9b0d411df3fad4e2b14cf",
     "START.md": "cd22ded31f123bc41130281f697b9ecccf2ecc8ef255f7c6cdba89539cf2bb59",
-    "TESTING.md": "3592ce860bd3c09ac6edbfaadbe9f34343e4a3fa4c33721e4521cebea8e54065",
+    "TESTING.md": "3cfcb12bfdaf145b641b0374049b22159f73b8b24157d42e3c3e57821bca9089",
     "THREEJS.md": "61c60377ffb63b7651f9b8bec9e738fd9e2ddf1f7cacdc395a664d177741b8b6",
     "TYPESCRIPT.md": "8e42c68530713d4e0e6e4f8262bb34b69eb6b8aa922cfe565d1e9181a0a2bc25",
     "UNITY.md": "c9e567a480b0596aabc810ca74c3b147d37057261b8aef48353b8471f563fc59",

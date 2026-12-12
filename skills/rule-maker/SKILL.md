@@ -21,6 +21,8 @@ Modes: `audit`, `check`, `setup` and `update`. Setup and update run an audit, th
 
 An audit covers the full requested rules scope with [AUDIT.md](AUDIT.md) and never changes the project.
 
+When drafting or auditing verification rules, apply [test selection](rules/TESTING.md). Map real commands and filters to affected areas. Distinguish mandatory baseline, development and release checks. Flag unnecessary repeats with their measured cost. Preserve existing requirements until an approved change replaces them.
+
 1. Resolve the repository or worktree, scope and host. Read every instruction source: root and nested AGENTS.md and CLAUDE.md, scoped rule files, imports, linked decisions, versions, tests and design references. A README, an empty AGENTS.md or an installation badge is not proof of coverage. A small task needs no full code scan.
 2. Run docs_check on the project root (structure, no facts), then with `--changed` on the rules file and index files to check their facts (DOCS.md). The rules file is the audit's sampling source: AGENTS.md, or CLAUDE.md when the rules live there, whatever docs_check takes as its entry point.
 3. Find the problems [AUDIT.md](AUDIT.md#proposal) lists. Run the claim review on a sample from the rules file and its imports: every code-related claim, or at least 10 when the text is large, plus up to 10 per indexed document; commands, paths, versions, safety and environment claims first. Propose moving third-party or vendored guides out of the rules file instead of reviewing their claims. Existing mistakes are not intended conventions.

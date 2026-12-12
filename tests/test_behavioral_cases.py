@@ -259,21 +259,21 @@ class InstructionRegressionTests(unittest.TestCase):
         self.assertIn('open_items.py',deliver)
         self.assertIn('`by: agent`',deliver)
 
-    def test_one_baseline_per_task_and_slow_suites_at_delivery(self):
+    def test_focused_baseline_and_release_checks(self):
         # Speed: the baseline reran before every ticket because this task's own diff changed its inputs, and slow
-        # suites ran per ticket. One baseline per task, affected checks per ticket, the full checks once at delivery.
+        # suites ran per ticket. One baseline per task, affected checks per ticket, release checks on the final candidate.
         execute=(ROOT/'skills/workflow-execute/SKILL.md').read_text(encoding='utf-8')
-        self.assertIn('run the full planned checks once as the task baseline',execute)
+        self.assertIn('run the focused development baseline once',execute)
         self.assertIn('Never rerun the baseline per ticket',execute)
         self.assertIn("Run the checks affected by the ticket's files plus every test that failed in the baseline",execute)
         self.assertIn('a slow suite (e2e, browser, device) runs here only when the ticket touches what it covers',execute)
         self.assertIn('Never weaken a test to pass',execute)
         self.assertIn('Compare failures by name',execute)
         folder=self.text('TASK-FOLDER.md').split('## Baseline before this change',1)[1].split('\n## ',1)[0]
-        self.assertIn('One full baseline per task, run before the first change',folder)
+        self.assertIn('One focused development baseline per task, run before the first change',folder)
         self.assertIn("stays valid after this task's own changes, as long as the environment and base commit are unchanged",folder)
         deliver=(ROOT/'skills/workflow-deliver/SKILL.md').read_text(encoding='utf-8')
-        self.assertIn('run the full planned checks once on the final tree, slow suites included',deliver)
+        self.assertIn('run every required release check once on the final candidate',deliver)
         self.assertIn('compare failures by name with the task baseline',deliver)
 
     def test_plain_language_is_in_both_entrypoints(self):
