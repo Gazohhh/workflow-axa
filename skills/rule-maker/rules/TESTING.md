@@ -13,9 +13,9 @@
 
 ## Select by impact
 
-Trace the changed contract to its consumers and failure modes. Specify the smallest check that can expose each failure. Label mandatory checks, their triggers and when they run. Keep release-only gates out of ordinary development baselines. Preserve stricter project rules, approved checks and required fresh runs.
+Trace changed behavior to consumers. Map failure modes to focused checks. Label mandatory triggers and phases. Preserve approved gates and fresh runs. Keep release-only checks out of development baselines.
 
-For display text with unchanged meaning, check affected locales, interpolation, assertions and rendering risks. A changed price, due date, consent promise or permission requires verification of the underlying rule. Escalate uncertain impact. Avoid blanket browser, database and formal suites for every edit. Recheck only invalidated evidence after repairs when permitted. Apply the workflow's verification guide `../../workflow/VERIFICATION.md` for scheduling and reuse.
+For display text, check locales, placeholders, assertions and layout risks. Verify underlying rules for changed prices, deadlines, consent or permissions. Broaden uncertain coverage. Follow `../../workflow/VERIFICATION.md` for scheduling and reuse.
 
 ## Defaults and examples
 

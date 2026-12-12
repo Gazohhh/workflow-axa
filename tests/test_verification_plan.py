@@ -71,3 +71,23 @@ class VerificationPlanTests(unittest.TestCase):
         self.assertIsNone(self.select(["business"])["checks"][0]["key"])
         with self.assertRaises(ValueError):
             self.select(["copy"], release="false")
+
+    def test_payment_replay_and_estimates(self):
+        checks = [
+            dict(command="course status", covers=["balance"], previous={"seconds": 39}),
+            dict(command="discount suite", covers=["discount"], seconds=1200),
+            dict(command="db regression", release_only=True, seconds=1750),
+        ]
+        planned = self.select(["business", "copy"], checks=checks)
+        self.assertEqual([x["action"] for x in planned["checks"]], ["run", "outside", "defer"])
+        self.assertEqual(planned["known_serial_seconds"], 39)
+        self.assertFalse(planned["reassess"])
+        checks[2]["required"] = True
+        self.assertTrue(self.select(["business"], checks=checks)["reassess"])
+
+    def test_missing_coverage_and_time(self):
+        self.assertTrue(self.select(["copy"], checks=[])["reassess"])
+        self.assertTrue(self.select(["copy"], checks=[dict(command="labels")])["reassess"])
+        self.assertTrue(self.select(["copy"], affected=[])["reassess"])
+        with self.assertRaises(ValueError):
+            self.select(["copy"], checks=[dict(command="labels", seconds=-1)])
