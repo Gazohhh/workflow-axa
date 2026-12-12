@@ -25,3 +25,6 @@
 - V10: python -X utf8 -I tools/run_shards.py --jobs 10 --quiet in the isolated candidate. Ran 2040 tests in 895.336s. OK (skipped=15). The S3 question-intent fix landed during that run, so the affected install tests were rerun separately on S3 (V9). No skipped test counts as a pass. Log: .artifacts/2026-12-12-workflow-efficiency/suite-final.log.
 
 - E6: origin/main and local main match 164ae53, no tags observed. Both Claude user plugins are 2.16.0. Codex loads the sibling skills at ~/.agents/skills (2.15.0). GitHub CLI has no login. J6: publish only after validation, use the same release for all three consumers, preserve previous copies and report any failure separately.
+
+- V11: Release source 6d24763. The serial verification and detailed shard run both found five stale version labels. The affected checks were test_scenarios_are_not_test_results, test_live_scenario_matrix_is_authored_not_claimed_run, test_authored_cases_never_claim_execution, test_report_manifest_tracks_new_renderer_version and test_live_cases_are_not_claimed_results. Updated candidate_version on four scenario sets and the renderer version. No change to behavior, expectations or live-results status.
+- V12: Rechecked the five affected modules with tools/run_shards.py. Ran 190 tests in 33.537s, OK (skipped=4). No publication before the complete rerun.
