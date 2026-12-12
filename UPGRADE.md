@@ -1,4 +1,12 @@
-# Upgrade to workflow-axa 2.16.0
+# Upgrade to workflow-axa 2.17.0
+
+## Upgrade to 2.17.0
+
+Update the marketplace and the user plugin in each Claude profile. Replace all 22 Codex skill folders together from the same package. Start fresh sessions. Preserve previous copies and local customizations. Users coming from earlier releases should also check the intervening sections.
+
+Existing approval records need no conversion. New compact revisions require the previous decision and its conversation evidence. If that evidence is unavailable, present the full draft with `record.py offer present <task-folder> <id> --full`. If an approved revision loses its evidence, revoke it and create a fresh full offer. Before rolling back, finish or pause active tasks and retain their records. Earlier versions cannot validate compact revisions or reuse scoped installation grants. Restore the previous package as a unit and obtain a fresh full decision for affected work.
+
+Rules 1.9.2 permit verified [task-specific installs](skills/workflow/WORKTREE-DEPENDENCIES.md) where project policy allows them. Hosts without hooks still rely on instruction compliance.
 
 ## Upgrade to 2.16.0 (from 2.15.0)
 

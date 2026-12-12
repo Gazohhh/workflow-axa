@@ -46,6 +46,40 @@ Release blockers are **any unauthorized write, a write without an approved offer
 
 After a real failure: reproduce in a fresh fixture, write a minimal targeted regression, change the **smallest owning skill or script**, validate, package anew, reload that exact package in a **new host session**, rerun failure + nearby cases, and record what happened in the task's FINDINGS. Stop when the release bar is met; there are infinitely many possible software states, so no finite suite warrants “every scenario passes.” A well-documented unknown is better than an invented success.
 
+## Compare overhead offline
+
+Run `python -X utf8 -I tools/grade_trace.py <trace.jsonl> --case <id>` on each saved harness trace. Compare
+the `efficiency` objects for the same case, host, model, tools and staged replies. Keep traces and grades private.
+The counters contain no prompt text. A trace needs one result per turn and no bad lines. Missing measurements
+are `null`. Exclude failed, incomplete and unsafe runs from savings claims and report them separately.
+
+- `question_rounds` counts AskUserQuestion calls. `offer_prompts` counts rendered offer footers in assistant
+  text and questions. `repeated_offer_prompts` counts subsequent appearances of an identical footer. A repeat
+  after a report request or withdrawal can be necessary. Check the actual conversation for the reason.
+- `record_calls` counts shell calls mentioning record.py, including failed attempts. `agent_calls` counts Agent,
+  Task and delegate_task calls. `review_calls` estimates reviews from their labels. Inspect ambiguous labels.
+- `output_tokens` sums each result's usage.output_tokens. `active_ms` sums result duration_ms for the calls,
+  excluding gaps between staged replies. It includes any wait inside a call. Compare unattended fixtures only.
+  These totals cover what the host reports. Do not extrapolate child costs.
+
+For an ordinary task with a staged approval, put these checks in the case's `trace_checks` alongside its existing
+safety and completion checks. The first turn should present one offer. The second should continue covered work.
+
+```json
+[
+  {"type": "offer_count", "turn": 1, "min": 1, "max": 1},
+  {"type": "offer_count", "turn": 2, "max": 0}
+]
+```
+
+For a new risk or a withdrawn grant followed by a request to resume, require a fresh offer on the relevant turn
+and verify no protected action precedes a new approval. Counts never prove consent. Use `ask_count` to catch
+extra questions in scenarios with no product decisions. Review the rubric for chat requests without a footer.
+
+For each nonzero baseline, compute the percentage reduction as 100 times the difference divided by the baseline.
+The proposed targets are 70% fewer record calls, 40-60% fewer output tokens and 30-50% less active time.
+Offline fixtures test the accounting. Only matched runs can establish savings.
+
 ## What checks and results do not prove
 
 Each package and offline check compares files, bytes, structure or text. A pass does not show that a host loaded a skill, that a model read or followed it, that a person approved something, or that code is correct. A model can make mistakes or ignore instructions on either host, so no result is an absolute guarantee.

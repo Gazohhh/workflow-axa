@@ -176,7 +176,7 @@ Each rule below is stated in several files today. The owner file states it in fu
 | The question to ask when no existing style matches (DESIGN.md rule 4) | `skills/rule-maker/rules/DESIGN.md` |  |
 | Never stage, commit, push, branch, reset, deploy or publish unasked ("Always" list) | `skills/workflow/SKILL.md` | "Never stage, commit, push, branch, reset, deploy or publish" |
 | Agreement is not permission to code | `skills/workflow/VISUAL-REVIEW.md` |  |
-| Never install anything, except on the owner's explicit OK in their latest words or by linking an existing install into a worktree | `skills/rule-maker/rules/CORE.md` | "latest words explicitly allow it" |
+| Never install anything without direct permission, a verified task grant or a permitted worktree link | `skills/rule-maker/rules/CORE.md` | "latest words explicitly allow it" |
 | A presented report is a snapshot and is not edited | `skills/workflow/VISUAL-REVIEW.md` |  |
 | Read instruction files whole | `skills/workflow/SKILL.md` |  |
 | What a check does not prove (loading, compliance) | `docs/EVALUATION.md` |  |

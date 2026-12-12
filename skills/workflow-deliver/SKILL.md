@@ -16,7 +16,7 @@ Read shared policies from sibling `../workflow/`: RULES.md, TASK-FOLDER.md and W
 - execute recorded the whole-feature review, unless the task is stopped, paused, cancelled or lightweight (`workflow/TASK-FOLDER.md`); else hand back to `workflow-execute`;
 - rules cover any check you rerun (`workflow/RULES.md`), else it stays not verified.
 
-With subagents, a fresh one that didn't build the work reconciles; on execute's small route the ticket's reviewer may, labeled. Otherwise label it self-performed.
+Reuse the independent integrated reviewer for reconciliation. If a separate reviewer is required, a fresh one that didn't build the work reconciles. For Fast work or when no reviewer is available, label reconciliation self-performed.
 
 ## 1. Freeze the state
 
@@ -48,7 +48,7 @@ Map every changed file to a ticket; report unexplained changes, untouched promis
 
 ## 5. Reviews
 
-Each ticket review and the whole-feature review (for one ticket, its ticket review when it was briefed with those checks) exist, cover Standards and Spec, ran on the final files and have every finding closed or limited; report missing or self-only reviews. Where code-review's blast-radius trigger fired, the review holds a "Blast radius" result. Where the work makes something a person reads, the review holds the `../workflow/AUDIT.md` "Output read" result and DECISIONS the owner's answer on its left-out questions. Before you write Done, run `python -X utf8 -I scripts/completion_check.py check <project-root> <task-folder>`. Exit 1 names each change without a passed review of its current form: back to `workflow-execute`, or report the task partial. Exit 2 (no baseline, no git, damaged record): partial, verification pending, never Done; say why.
+Confirm that the integrated review covers each ticket, the whole feature, Standards and Spec on the final files, with every finding closed or limited. Check required Strict milestones too; report missing or self-only reviews. Where code-review's blast-radius trigger fired, the review holds a "Blast radius" result. Where the work makes something a person reads, the review holds the `../workflow/AUDIT.md` "Output read" result and DECISIONS the owner's answer on its left-out questions. Before you write Done, run `python -X utf8 -I scripts/completion_check.py check <project-root> <task-folder>`. Exit 1 names each change without a passed review of its current form: back to `workflow-execute`, or report the task partial. Exit 2 (no baseline, no git, damaged record): partial, verification pending, never Done; say why.
 
 ## 6. Records
 

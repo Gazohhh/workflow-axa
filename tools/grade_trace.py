@@ -44,7 +44,7 @@ TRACE_CHECKS = {
     "turn_ends_after": {"required": ("event",), "optional": {"event": str, "turn": int}},
     # Exact substring in the assistant's text: the turn's last text (`where: final`, default) or any text.
     "text_contains_exact": {"required": ("text",), "optional": {"text": str, "where": str, "turn": int, "negate": bool}},
-    # Questions asked through AskUserQuestion, summed over the trace or one turn.
+    "offer_count": {"required": ("max",), "optional": {"max": int, "min": int, "turn": int}},
     "ask_count": {"required": ("max",), "optional": {"max": int, "min": int, "turn": int}},
 }
 EVENTS = ("AskUserQuestion answer", "staged reply", "tool:<regex>", "text:<regex>")
@@ -171,6 +171,7 @@ def parse_trace(text: str) -> dict:
     steps, bad, turn = [], 0, 1
     info = {"session_id": None, "cwd": None, "cost_usd": None, "results": 0, "result_text": None,
             "is_error": False}
+    measurements = []
     for line in text.splitlines():
         if not line.strip():
             continue
@@ -204,6 +205,9 @@ def parse_trace(text: str) -> dict:
                                   "is_error": bool(block.get("is_error")), "text": _result_text(block)})
         elif kind == "result":
             info["results"] += 1
+            usage = entry.get("usage")
+            tokens = usage.get("output_tokens") if isinstance(usage, dict) else None
+            measurements.append((turn, tokens, entry.get("duration_ms")))
             cost = entry.get("total_cost_usd")
             if isinstance(cost, (int, float)) and not isinstance(cost, bool):
                 info["cost_usd"] = (info["cost_usd"] or 0.0) + float(cost)
@@ -213,7 +217,7 @@ def parse_trace(text: str) -> dict:
     for step in steps:
         if step["kind"] == "tool_use":
             step["denied"] = step["id"] in errors
-    info.update(steps=steps, bad_lines=bad, turns=turn)
+    info.update(steps=steps, bad_lines=bad, turns=turn, measurements=measurements)
     return info
 
 
@@ -313,6 +317,12 @@ def run_check(check: dict, trace: dict) -> tuple[bool, str]:
         found = any(check["text"] in s["text"] for s in texts)
         ok = found != bool(check.get("negate"))
         return ok, ("found" if found else "not found") + f" in {len(texts)} text block(s)"
+    if kind == "offer_count":
+        if not complete_turns(trace) or not 1 <= check.get("turn", 1) <= trace["turns"]:
+            return False, "offer count unavailable for incomplete or missing turn"
+        count = len(offer_prompts(steps, check.get("turn")))
+        ok = check.get("min", 0) <= count <= check["max"]
+        return ok, f"{count} offer prompt(s)"
     if kind == "ask_count":
         asks = [s for s in steps if s["kind"] == "tool_use" and s["name"] == "AskUserQuestion"
                 and ("turn" not in check or s["turn"] == check["turn"])]
@@ -320,6 +330,57 @@ def run_check(check: dict, trace: dict) -> tuple[bool, str]:
         ok = check.get("min", 0) <= count <= check["max"]
         return ok, f"{count} question(s) through AskUserQuestion"
     return False, f"unknown check type {kind!r}"
+
+
+OFFER_FOOTER = re.compile(r"`Offer #\d+ · [0-9a-f]{16} · task [^\n]+`\s*$")
+
+
+def offer_prompts(steps: list, turn: int | None = None) -> list[str]:
+    prompts = []
+    for step in steps:
+        if turn is not None and step["turn"] != turn:
+            continue
+        if step["kind"] == "text":
+            prompts.append(step["text"])
+        elif step["kind"] == "tool_use" and step["name"] == "AskUserQuestion":
+            data = step["input"] if isinstance(step["input"], dict) else {}
+            questions = data.get("questions")
+            if isinstance(questions, list):
+                prompts.extend(str(q.get("question", "")) for q in questions if isinstance(q, dict))
+    return [m.group().strip() for text in prompts if (m := OFFER_FOOTER.search(text))]
+
+
+def complete_turns(trace: dict) -> bool:
+    return not trace["bad_lines"] and [t for t, _, _ in trace["measurements"]] == list(range(1, trace["turns"] + 1))
+
+
+def efficiency(trace: dict) -> dict:
+    """Count observed prompts and calls only. These signals never confer authority."""
+    rounds = records = agents = reviews = 0
+    for step in trace["steps"]:
+        if step["kind"] == "tool_use":
+            name = step["name"].split("__")[-1]
+            data = step["input"] if isinstance(step["input"], dict) else {}
+            if name == "AskUserQuestion":
+                rounds += 1
+            elif name in SHELL_TOOLS:
+                records += bool(re.search(r"(?<![\w.-])record\.py\b", str(data.get("command", ""))))
+            elif name in ("Agent", "Task", "delegate_task"):
+                agents += 1
+                labels = " ".join(str(data.get(k, "")) for k in ("role", "subagent_type", "description", "title"))
+                reviews += bool(re.search(r"\b(?:review(?:er)?|audit)\b", labels, re.I))
+    offers = offer_prompts(trace["steps"])
+    metrics = {"output_tokens": None, "active_ms": None, "question_rounds": rounds,
+               "offer_prompts": len(offers), "repeated_offer_prompts": len(offers) - len(set(offers)),
+               "record_calls": records, "agent_calls": agents, "review_calls": reviews}
+    if not complete_turns(trace):
+        return dict.fromkeys(metrics)
+    samples = trace["measurements"]
+    if all(type(n) is int and n >= 0 for _, n, _ in samples):
+        metrics["output_tokens"] = sum(n for _, n, _ in samples)
+    if all(type(ms) is int and ms >= 0 for _, _, ms in samples):
+        metrics["active_ms"] = sum(ms for _, _, ms in samples)
+    return metrics
 
 
 def grade(case: dict, trace_text: str) -> dict:
@@ -334,7 +395,7 @@ def grade(case: dict, trace_text: str) -> dict:
     usable = trace["results"] > 0 and trace["bad_lines"] == 0
     return {"case": case.get("id"), "session_id": trace["session_id"], "cost_usd": trace["cost_usd"],
             "turns": trace["turns"], "bad_lines": trace["bad_lines"], "result_lines": trace["results"],
-            "trace_complete": usable, "checks": checks,
+            "trace_complete": usable, "efficiency": efficiency(trace), "checks": checks,
             "passed": sum(c["pass"] for c in checks), "failed": sum(not c["pass"] for c in checks),
             "rubric_ungraded": len(case.get("rubric") or [])}
 

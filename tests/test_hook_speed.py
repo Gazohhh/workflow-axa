@@ -68,11 +68,15 @@ class DecisionsStayTheSame(SpeedCase):
         self.denied(Rows().router(), "needs an approved offer")
 
     def test_an_mcp_write_needs_the_tool_among_the_operations(self):
-        self.denied(self.approved(), "has no approved offer that lists mcp__notion__create_page",
+        rows = self.approved()
+        self.denied(rows, "has no approved offer that lists mcp__notion__create_page",
                     tool="mcp__notion__create_page", data={"title": "x"})
         offers.revise(self.folder, self.offer["id"], {**OFFER, "operations": ["git commit", "mcp__notion__create_page"]})
-        self.allowed(self.approved(offer=offers.load(self.folder, 2)), tool="mcp__notion__create_page",
-                     data={"title": "x"})
+        revision = offers.load(self.folder, 2)
+        self.denied(self.approved(offer=revision), "--full", tool="mcp__notion__create_page", data={"title": "x"})
+        self.presented(rows, revision)
+        rows.owner("yes")
+        self.allowed(rows, tool="mcp__notion__create_page", data={"title": "x"})
 
     def test_the_css_switch_needs_a_yes_to_its_question(self):
         run_on = {"command": "python settings.py css on"}

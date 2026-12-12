@@ -2,6 +2,10 @@
 
 Newest first. Each entry says what changed and what a project's own rules must be checked for. `scripts/rules_stamp.py` prints the entries newer than a project's `workflow-axa rules checked` line, so an audit after an update looks only at these.
 
+## 1.9.2 (2.17.0, 2026-12-12)
+
+- CORE.md allows an exact install covered by a verified task offer. Existing owner-only installation rules still apply. **Project action:** keep stricter policies in place. No automatic installs or approval migration.
+
 ## 1.9.1 (2.16.0, 2026-12-10)
 
 - CORE.md is the one owner of "Never install anything" and states its two exceptions: the owner's explicit OK in their latest words, or linking an existing install into a worktree. Other files that restated it with different exceptions now point to CORE.md. CORE.md's DESIGN.md sentence is shorter; its meaning is unchanged. **Project action:** none.

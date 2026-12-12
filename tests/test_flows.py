@@ -242,9 +242,23 @@ class ExecutionTests(unittest.TestCase):
         self.assertIn("the opening bar line `workflow-execute` \"Briefs\" sets", specialists)
         self.assertNotIn(bar, specialists)
 
-    def test_each_ticket_of_multi_ticket_work_gets_fresh_context(self):
-        self.assertIn("With several tickets, each runs in a fresh worker, or after /clear from the task records when "
-                      "the host has no subagents; you keep the records and reviews.", self.execute)
+    def test_review_effort_tracks_risk_and_preserves_coverage(self):
+        self.assertIn("Keep related tickets in one context", self.execute)
+        self.assertIn("Strict", self.execute)
+        self.assertIn("one integrated review", self.execute)
+        self.assertNotIn("each runs in a fresh worker", self.execute)
+        review = (ROOT / "skills/code-review/SKILL.md").read_text(encoding="utf-8")
+        for rule in ("Fast", "Standard", "Strict", "one reviewer", "both axes"):
+            self.assertIn(rule, review)
+
+    def test_routine_work_batches_updates_and_asks_once(self):
+        def read(name):
+            return (ROOT / "skills/workflow" / name).read_text(encoding="utf-8")
+        self.assertIn("one implementation approval", read("VISUAL-REVIEW.md"))
+        self.assertIn("material change", read("VISUAL-REVIEW.md"))
+        self.assertIn("one batch", read("TASK-FOLDER.md"))
+        self.assertIn("changed inputs", read("TASK-FOLDER.md"))
+        self.assertIn("bounded", (ROOT / "skills/workflow-specify/SKILL.md").read_text(encoding="utf-8"))
 
     def test_the_docs_policy_is_read_only_when_a_ticket_names_a_document(self):
         lines = [l for l in self.execute.splitlines() if "rule-maker/DOCS.md" in l]

@@ -6,7 +6,7 @@ Shared standards for new and meaningfully changed work. They do not authorize a 
 
 Inspect the actual implementation, callers, local changes, applicable rules and versions. Memory and old plans are leads, not authority (POLICY.md). Establish rules readiness before implementation planning. Investigate facts; use the workflow's grilling for user-owned decisions. Preserve the separate setup, implementation and publication approvals. New instructions do not reopen settled decisions unless their substance changes.
 
-Make one coherent change with related tests and documentation. Preserve user edits, supported behavior and project ownership boundaries. Improving touched code is not permission to refactor unrelated code, run bulk formatting or upgrade frameworks. **Never install anything** unless the owner's latest words explicitly allow it or you link an existing install into a worktree.
+Include related tests and documentation. Preserve user edits, behavior and ownership. Avoid unrelated refactors, formatting and upgrades. **Never install anything** unless the owner's latest words explicitly allow it, a verified offer covers that exact install or you link an existing install into a worktree.
 
 ## Prefer necessary, understandable code — default
 

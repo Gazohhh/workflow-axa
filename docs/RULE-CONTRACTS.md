@@ -106,7 +106,7 @@ Owner file: `skills/<skill>/SKILL.md` unless named.
 | workflow | Inspect stays read-only; no Git writes unasked; changes pass the gates | Rules readiness; find the task; first matching route row | Intent; whether a message belongs to the task |
 | workflow-clarify | No code; stop for agreement; never offer CSS | Trace journeys; grill; write the agreement | Which question blocks; when tracing is done |
 | workflow-specify | No code or tests; stop for the answer to the one question | Vertical tickets; bigger checks; the offer, its sources checked; the plan report only when asked | When plan-review runs; where behavior belongs |
-| workflow-execute | Approval first; never weaken a test; never install | Ticket loop; whole-feature review | Small route or worker; what is material |
+| workflow-execute | Approval first; never weaken a test; installations follow CORE.md | Ticket loop; whole-feature review | Small route or worker; what is material |
 | workflow-deliver | Never fixes or approves; no checks after a stop | Freeze state; verdict per requirement; the output read's result and answer; Outcome and report | Which contradiction is unsafe |
 | codebase-map | Never implements or approves; no invented markup | Choose the view; validate, render, open | Mode and geometry |
 | resume | status changes nothing (a badge is not authority); continue never rewrites an Approval quote or bypasses the hook; handoff writes only when asked | `open_items.py`; reconcile records and the worktree; readiness before continuing | Status of each item; whether scope changed materially |
@@ -126,6 +126,12 @@ Owner file: `skills/<skill>/SKILL.md` unless named.
 | spar | User-invoked; never implements, no tickets or offers; debaters only read; agreement on ideas: per decision point, both debaters' own lines quoted, "both debaters agree" only on identical point text with no extra condition, never faked; the owner's verdict explicit and separate; never a silent model substitute; the coordinator's recommendation labelled apart from the debaters' and the owner's; SPAR.md is the record when the owner chooses to keep one ("conversation only" writes nothing); a workflow plan only by the owner's handoff choice, planning only | Start card (effort, debaters, record, criteria); evidence before the openings (output read first for something a person reads), owner claims marked "not yet checked"; explore (blind openings that challenge the framing); challenge (decision points with quoted verdicts); decide (the uncertainty and its cheapest test); conclusion first, then the four-way handoff | When a premise is weak; which objections belong to the owner; whether a round made progress |
 | SIMPLE-ENGLISH.md (reference text, formerly simple-english) | Strict mode and CHECK only; the common rules are WRITING.md's | Strict vocabulary; CHECK against the rule catalog | Whether a Plain-mode catalog hit is a suggestion |
 | WRITING.md (the writing rules and the Unslop check) | Never change code, quotes or rule 4's question; a label follows its meaning in every owner-facing message (chat replies rule 7); a cited source carries its URL and the words read there, or says unverified; the check runs before the cold-reader check; "Keep the meaning" wins; never changes application UI copy, error messages or translations, history, quoted owner answers or presented approvals | Document rules; chat replies; self-check; the Unslop tells, on the listed texts after drafting | When plain words lose the meaning; which tells apply to a sentence |
+
+## Approval reuse
+
+An install operation covers one root, command and set of dependency inputs. The current task and original decision must verify. The legacy checker retains direct permission only. See `tests/test_approval_installs.py`.
+
+Compact revisions bind the complete new offer and the preceding decision. The hook verifies the approval chain before accepting the new answer. A missing decision needs a full presentation. Older presentations retain their formats. See `tests/test_approval_revision_evidence.py` and `tests/test_offer_revisions.py`.
 
 ## Hook candidates
 

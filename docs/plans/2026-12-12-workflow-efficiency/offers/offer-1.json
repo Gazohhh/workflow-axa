@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "presentation_format": 5,
+  "id": 1,
+  "task": "2026-12-12-workflow-efficiency",
+  "created": "2026-12-12T09:36:36+00:00",
+  "canonical": {
+    "behaviour": "Remember approved installs within a task. Cover related files up front and show only meaningful changes on revisions. Group questions, scale reviews to risk, batch progress updates and measure overhead.",
+    "paths": [
+      ".artifacts/2026-12-12-workflow-efficiency/",
+      "CONTEXT.md",
+      "README.md",
+      "docs/ARCHITECTURE.md",
+      "docs/EVALUATION.md",
+      "docs/RULE-CONTRACTS.md",
+      "hooks/",
+      "skills/",
+      "tests/",
+      "tools/"
+    ],
+    "operations": [],
+    "delegable_paths": [],
+    "delegable_operations": [],
+    "exclusions": [
+      "No live changes, installs, paid runs, Git publication or changes to historical approvals."
+    ],
+    "conditions": [
+      "Develop and test hooks in isolation. Keep grants tied to verified approval, task and workspace. Honor withdrawals and stricter rules."
+    ],
+    "checks": [
+      "Replay approvals and refusals, test recovery and overhead, run validation and the full offline suite."
+    ],
+    "parent": null,
+    "parent_provenance": null
+  },
+  "hash": "56c8fa5e19aeec86",
+  "display": "",
+  "state": "superseded",
+  "presentation_decision": null,
+  "decision": null,
+  "supersedes": null,
+  "superseded_by": 2
+}

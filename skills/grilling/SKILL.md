@@ -38,6 +38,8 @@ Before the round, for each journey name one realistic input, state or caller tha
 
 ## One round
 
+Resolve test selection, local patterns, repair order, reviewer count and other technical details from evidence. Reuse settled answers across phases and resumes. Ask only if a remaining choice changes an outcome, risk, cost or permission the owner controls.
+
 The **frontier** is every open choice whose prerequisites are settled. Ask the whole frontier in one round, each question with your recommendation, and wait. A second round holds only questions whose options depended on those answers. A lookup still running holds back only the questions that depend on it. Label immaterial unknowns instead of inventing values.
 
 ### How to ask

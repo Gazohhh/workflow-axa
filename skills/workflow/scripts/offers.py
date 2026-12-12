@@ -17,7 +17,7 @@ usage (via record.py):
                                                               one sentence of added behaviour ({"behaviour": ...,
                                                               "paths": [...], ...}); <id> becomes superseded
   record.py offer derive    <task-folder> <parent-id> <child.json | ->   child offer, checked against the parent
-  record.py offer present   <task-folder> <id> [--root PROJECT] [--question]   print the presentation to show the owner
+  record.py offer present   <task-folder> <id> [--root PROJECT] [--question] [--full]   print the presentation to show the owner
   record.py offer presentation <task-folder> <id> asked|html-first|chat   the owner's choice of the one question
   record.py offer approve   <task-folder> <id> --session S --turn T --presentation P   record the decision reference
   record.py offer revoke    <task-folder> <id>
@@ -238,9 +238,11 @@ def now() -> str:
     return dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat()
 
 
-def new_offer(folder: pathlib.Path, canonical: dict, display: str, supersedes: int | None = None) -> dict:
+def new_offer(folder: pathlib.Path, canonical: dict, display: str, supersedes: int | None = None,
+              presentation_format: int = 5) -> dict:
     ids = [o["id"] for o in all_offers(folder)]
-    offer = {"schema": 1, "presentation_format": 5, "id": (max(ids) + 1) if ids else 1, "task": folder.resolve().name, "created": now(),
+    offer = {"schema": 1, "presentation_format": presentation_format, "id": (max(ids) + 1) if ids else 1,
+             "task": folder.resolve().name, "created": now(),
              "canonical": canonical, "hash": offer_hash(canonical), "display": display, "state": INITIAL_STATE,
              "presentation_decision": None, "decision": None, "supersedes": supersedes, "superseded_by": None}
     save(folder, offer, new=True)
@@ -317,7 +319,9 @@ def _revise(folder: pathlib.Path, old: dict, data: dict, notes: list[str]) -> di
         canonical = child_canonical(load(folder, parent_id), canonical)
     if offer_hash(canonical) == old["hash"]:
         raise OfferError(f"the canonical fields are unchanged; offer #{old_id} still stands (edit display text only)")
-    offer = new_offer(folder, canonical, str(data.get("display", "")), supersedes=old_id)
+    compact = parent_id is None and old["state"] == "approved" and old.get("decision")
+    offer = new_offer(folder, canonical, str(data.get("display", "")), supersedes=old_id,
+                      presentation_format=6 if compact else 5)
     transition(old, "supersede", superseded_by=offer["id"])
     save(folder, old, new=False)
     return offer
@@ -489,6 +493,31 @@ def _prose_words(value: str) -> str:
     return re.sub(r"^(\d+)([.)])", r"\1\\\2", text)
 
 
+def revision_base(offer: dict, folder: pathlib.Path | None) -> dict | None:
+    """Return a linked predecessor for display. Only the hook can verify its decision against the transcript."""
+    previous = offer.get("supersedes")
+    if folder is None or offer.get("presentation_format") != 6:
+        return None
+    if not isinstance(previous, int) or isinstance(previous, bool) or not 0 < previous < offer["id"]:
+        return None
+    try:
+        base = load(folder, previous)
+        if (base["state"] != "superseded" or base.get("superseded_by") != offer["id"]
+                or not base.get("task") == offer["task"] == folder.resolve().name):
+            return None
+        decision = base.get("decision") or {}
+        for key in ("session", "turn", "presentation"):
+            if not isinstance(decision.get(key), str) or not decision[key].strip():
+                return None
+        for item in (base, offer):
+            c = item["canonical"]
+            if c.get("parent") is not None or c.get("parent_provenance") is not None or canonical_fields(c) != c:
+                return None
+        return base
+    except (OfferError, OSError):
+        return None
+
+
 def presentation(offer: dict, folder: pathlib.Path | None = None, question: bool = False) -> str:
     """Formats 2 and 3: the offer as a readable message (format 3 opens with "What you are asked to approve" and keeps
     the id in the footer), generated so the agent only copies it. Every canonical field is shown
@@ -498,7 +527,7 @@ def presentation(offer: dict, folder: pathlib.Path | None = None, question: bool
     A lightweight offer is the short form: empty protected actions, exclusions and conditions are left out, and its
     question is "Approve or Change something?" with no answer line. Format 5 opens a revision with what changed since
     the offer it superseded (read from that offer's hash-checked record) and shows delegable files equal to the
-    allowed files as "All allowed files."."""
+    allowed files as "All allowed files.". Format 6 binds a compact revision to the previous decision."""
     c = offer["canonical"]
     prose = _prose_words if offer.get("presentation_format", 1) >= 4 else _prose
     light = c.get("lightweight") is True
@@ -511,22 +540,29 @@ def presentation(offer: dict, folder: pathlib.Path | None = None, question: bool
     fmt = offer.get("presentation_format", 1)
     title = f"## Offer #{offer['id']}" if fmt in (1, 2) else "## What you are asked to approve"
     lines = [title, ""]
-    if fmt >= 5 and offer.get("supersedes") is not None and folder is not None:
-        lines += section(f"Changed since offer #{offer['supersedes']}", changes(offer, folder, prose), False)
-    lines += section("What will change", [prose(c["behaviour"])])
-    lines += section("Files allowed to change", [_code(p) for p in c["paths"]])
-    lines += section("Protected actions", [_code(o) for o in c["operations"]], not light)
-    if c["delegable_paths"]:
-        every = fmt >= 5 and c["delegable_paths"] == c["paths"]
-        lines += section("Delegable files", ["All allowed files."] if every else [_code(p) for p in c["delegable_paths"]])
-    if c["delegable_operations"]:
-        lines += section("Delegable protected actions", [_code(o) for o in c["delegable_operations"]])
-    lines += section("Excluded", [prose(e) for e in c["exclusions"]], not light)
-    lines += section("Conditions", [prose(e) for e in c["conditions"]], not light)
-    lines += section("Required checks", [prose(e) for e in c["checks"]])
-    for key, title in (("parent", "Parent offer"), ("parent_provenance", "Parent approval provenance")):
-        if c[key] is not None:
-            lines += section(title, [_code(json.dumps(c[key], ensure_ascii=False, sort_keys=True, separators=(",", ":")))])
+    base = revision_base(offer, folder)
+    if base:
+        lines += section(f"Changed since offer #{base['id']}", differences(base["canonical"], c, prose, compact=True))
+        path = f"docs/plans/{offer['task']}/offers/offer-{offer['id']}.json"
+        lines += [f"Everything else stays as agreed. Full scope: {_code(path)}",
+                  "", _code(f"Base {base['hash']} · decision {offer_hash(base['decision'])}"), ""]
+    else:
+        if fmt == 5 and offer.get("supersedes") is not None and folder is not None:
+            lines += section(f"Changed since offer #{offer['supersedes']}", changes(offer, folder, prose), False)
+        lines += section("What will change", [prose(c["behaviour"])])
+        lines += section("Files allowed to change", [_code(p) for p in c["paths"]])
+        lines += section("Protected actions", [_code(o) for o in c["operations"]], not light)
+        if c["delegable_paths"]:
+            every = fmt >= 5 and c["delegable_paths"] == c["paths"]
+            lines += section("Delegable files", ["All allowed files."] if every else [_code(p) for p in c["delegable_paths"]])
+        if c["delegable_operations"]:
+            lines += section("Delegable protected actions", [_code(o) for o in c["delegable_operations"]])
+        lines += section("Excluded", [prose(e) for e in c["exclusions"]], not light)
+        lines += section("Conditions", [prose(e) for e in c["conditions"]], not light)
+        lines += section("Required checks", [prose(e) for e in c["checks"]])
+        for key, title in (("parent", "Parent offer"), ("parent_provenance", "Parent approval provenance")):
+            if c[key] is not None:
+                lines += section(title, [_code(json.dumps(c[key], ensure_ascii=False, sort_keys=True, separators=(",", ":")))])
     lines += [LIGHT_QUESTION_LINE if light else QUESTION_LINE, ""]
     if not question and not light:
         lines += [ANSWER_LINE.format(id=offer["id"]), ""]
@@ -546,8 +582,21 @@ def changes(offer: dict, folder: pathlib.Path, prose) -> list[str]:
         before = load(folder, offer["supersedes"])["canonical"]
     except OfferError:
         return [f"Offer #{offer['supersedes']} can't be read, so compare the whole offer below."]
-    now = offer["canonical"]
-    out = ["What will change: reworded"] if before["behaviour"] != now["behaviour"] else []
+    return differences(before, offer["canonical"], prose, compact=False)
+
+
+def differences(before: dict, now: dict, prose, compact: bool) -> list[str]:
+    out = []
+    if before["behaviour"] != now["behaviour"]:
+        prefix = before["behaviour"] + " Added: "
+        if not compact:
+            out.append("What will change: reworded")
+        elif now["behaviour"].startswith(prefix):
+            out.append("Additional work: " + prose(now["behaviour"][len(prefix):]))
+        else:
+            out.append("Replacement scope: " + prose(now["behaviour"]))
+    if compact and before.get("lightweight") != now.get("lightweight"):
+        out.append("Lightweight edit: " + ("yes" if now.get("lightweight") else "no"))
     for key, label, code in CHANGE_LABELS:
         show = _code if code else prose
         for word, values in (("added", [v for v in now[key] if v not in before[key]]),
@@ -658,6 +707,7 @@ def main(argv: list[str]) -> int:
         if name == "present":
             p.add_argument("--root", type=pathlib.Path)
             p.add_argument("--question", action="store_true", help="the variant for the question tool's text")
+            p.add_argument("--full", action="store_true", help="switch a draft revision to the full presentation")
     p = sub.add_parser("presentation")
     p.add_argument("task")
     p.add_argument("id", type=int)
@@ -688,6 +738,14 @@ def main(argv: list[str]) -> int:
             offer = derive(folder, args.id, read_input(args.source))
         elif args.command == "present":
             offer = load(folder, args.id)
+            if args.full:
+                with task_lock(folder):
+                    offer = load(folder, args.id)
+                    if offer["state"] != "draft":
+                        raise OfferError("only a draft can switch to a full presentation")
+                    if offer.get("presentation_format") == 6:
+                        offer["presentation_format"] = 5
+                        save(folder, offer, new=False)
             if offer["state"] in ("superseded", "revoked"):
                 raise OfferError(f"offer #{args.id} is {offer['state']}; present the current offer")
             print(css_line(args.root))

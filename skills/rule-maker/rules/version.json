@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "rules_version": "1.9.1",
-  "package_version": "2.16.0",
+  "rules_version": "1.9.2",
+  "package_version": "2.17.0",
   "entrypoint": "START.md",
   "files": [
     "ANGULAR.md",
@@ -37,9 +37,9 @@
   "sha256": {
     "ANGULAR.md": "fcb9d86836640d125c489e1e66bc48d8eab1bfb80090d75c8137a7f9757ba0b5",
     "CAPACITOR.md": "53faad3b7644081362d7250fcd69be1f69f216dc9c6be3f84594fecc2aa5a588",
-    "CHANGES.md": "71514a362ed5fc5f8c241b20f6635c64db45ed8d6d08c599701ea5424989e3bd",
+    "CHANGES.md": "d2baebcd98f7a95c1f7a88a78b0bdde39e119118c71cd18f7a492dce06b20142",
     "COMPATIBILITY.md": "fa91efb4a0244b5eaac192152406ea15acddc10cc992facad6031bac8e2a00c0",
-    "CORE.md": "4a04222c6af2c9536d26f035317f4d1b3744f5ef749c0f1d6bca91f4eb30a22c",
+    "CORE.md": "008a4081d83e52e30a18fe210d756f15c72fb0d08b454535ea276b6c02c2a24f",
     "DESIGN.md": "b4735fa5588dcfe0266b94580a8a0fe61be0809142c3d1d9c6fb6118eef1373d",
     "ENGINEERING.md": "cd2942c8be8a9c43ea5215838b701690c197ad06fe1856fe47406fdd82a321d9",
     "IONIC.md": "258272e891b00438cd080a7a1e82a6f24e579a65471d2c24b72b84079769b487",

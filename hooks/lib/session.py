@@ -85,6 +85,7 @@ def add_words(state: dict[str, Any], n: int, text: str, kind: str) -> None:
     raw = re.sub(r'\s*\(recommended\)\s*$', '', text, flags=re.I)
     words = clean(raw)
     state['users'].append([n, words[:16000], len(words) > 16000, kind])
+    state['install_question'] = '?' in raw or (state['last_user'] == n and state.get('install_question', False))
     state['last_words'] = (state['last_words'] + ' . ' if state['last_user'] == n else '') + words[:4000]
     state['last_user'] = n
     task = state['tasks'][-1][0] if state['tasks'] else '*'
@@ -263,6 +264,7 @@ def owner_said(state: dict[str, Any], n: int, text: str) -> None:
         state['last_user'] = n  # a slash command: its arguments are not consent
         args = re.search(r'<command-args>(.*?)</command-args>', text, re.S)
         state['last_words'] = clean(args.group(1))[:4000] if args else ''
+        state['install_question'] = bool(args and '?' in args.group(1))
     else:
         add_words(state, n, text, 'msg')
 

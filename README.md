@@ -1,11 +1,11 @@
-# Workflow AXA — 2.16.0
+# Workflow AXA — 2.17.0
 
 **One command:** `/workflow` (Claude plugin: `/workflow-axa:workflow`). The agent reads your repository, clarifies consequential choices, presents an offer and asks one question, then builds and checks the approved work. You can also ask it to **explain or review** code without creating task records or an offer.
 
 ## Start in 60 seconds
 
 1. Ask what you want built, investigated or reviewed. Existing task records are reused.
-2. For a substantive change, confirm the **behavior agreement**: what works, fails and stays unchanged. One-ticket work with no open choice skips this step, because the offer carries the agreement.
+2. For a substantive change, confirm the **behavior agreement**: what works, fails and stays unchanged. For settled Fast or Standard work on one journey, the offer carries the agreement. Strict work needs separate agreement.
 3. Read the **offer**: what changes, its paths and protected operations, what stays out and the checks. Answer the one question: *Show review.html first*, *Approve from this summary* or *Change something*. A lightweight edit's offer is one short message that asks only *Approve* or *Change something*. Click the answer, or type it after an offer shown as text. Only an approved offer lets application code change. The plan report, with current/proposed flows and real UI-kit references, is built when you ask for it.
 4. Get a short result: implemented tickets, tests, review, remaining risks and anything requiring human acceptance.
 
@@ -13,7 +13,13 @@ Understand the system: [one-page architecture](docs/ARCHITECTURE.md). Test in ne
 
 ## Current candidate: the offer model and a smaller package
 
-Every change ends with an **offer** and **one question**. A lightweight edit gets the minimal offer (its files, its check and a one-line why); one-ticket work gets one ticket; larger work gets the full ticket list. The hook `hooks/approval.py` reads your answer from the conversation and lets through only the offer's paths and named operations. A later withdrawal or narrowing ends the approval; a stop only pauses it. A shell write the hooks can't place is refused, and so is a hook that crashes or times out; the refusal says how to go on ([UPGRADE.md](UPGRADE.md)). Tasks approved before the offer model keep their Approval line when you list them with `legacy_inventory.py` at the upgrade ([UPGRADE.md](UPGRADE.md)). The plan report is built only when you ask for it. These changes have offline tests and a few live host runs; what is still unmet is listed in [CHANGELOG.md](CHANGELOG.md).
+### How much review to expect
+
+Fast changes get a focused check and a separate self-review. Standard work normally needs one implementation approval and one integrated review. Strict changes, including payments and permissions, also get independent review at risk boundaries. The agent groups product decisions and handles routine technical choices.
+
+The offer includes foreseeable supporting files and [specific package commands](skills/workflow/WORKTREE-DEPENDENCIES.md). An approved install can survive an unrelated reply or a verified resume. Changing dependency inputs or switching projects invalidates reuse. A revised offer can show just the differences when the prior approval is verifiable. Use `record.py offer show <task-folder> <id>` to inspect the whole scope. [Offline comparisons](docs/EVALUATION.md) distinguish repeated prompts from new decisions.
+
+Every change ends with an **offer** and **one question**. A lightweight edit gets the minimal offer (its files, its check and a one-line why); one-ticket work gets one ticket; larger work gets the full ticket list. The hook `hooks/approval.py` reads your answer from the conversation and lets through only the offer's paths and named operations. A later withdrawal or narrowing ends the approval; a stop only pauses it. A shell write the hooks can't place is refused, and so is a hook that crashes or times out; the refusal says how to go on ([UPGRADE.md](UPGRADE.md)). Tasks approved before the offer model keep their Approval line when you list them with `legacy_inventory.py` at the upgrade ([UPGRADE.md](UPGRADE.md)). The plan report is built only when you ask for it. Earlier releases have some live host results. The efficiency changes have offline checks only; what is still unmet is listed in [CHANGELOG.md](CHANGELOG.md).
 
 CI (`.github/workflows/ci.yml`) runs the validator, ruff and the tests on Windows and Ubuntu; the checks below also run from a clone. Nothing here automatically installs a skill, launches a paid model or changes your real projects.
 
@@ -59,7 +65,7 @@ A small addition to an approved offer is `record.py offer extend`: the revision 
 |---|---|---|
 | `workflow-clarify` | Traces real journeys, callers, failure and compatibility paths in current code, then asks only the user decisions that remain open | **Agreement** on behavior, scope, exclusions, journeys, acceptance and assumptions (PLAN plus a chat summary) |
 | `workflow-specify` | Cuts the agreement into vertical tickets with dependencies, ownership, acceptance and test seams | The **offer** and the one question; the owner's answer is the implementation approval |
-| `workflow-execute` | Builds ready tickets, in parallel when their files don't overlap: test-first where agreed, ticket review on Standards and Spec, repair, integration checks, then a whole-feature review | A ticket ledger with evidence, handed to delivery |
+| `workflow-execute` | Builds ready tickets, in parallel when their files don't overlap: test-first where agreed, focused checks, repairs and an integrated review on Standards and Spec, with extra milestones for Strict work | A ticket ledger with evidence, handed to delivery |
 | `workflow-deliver` | Checks every requirement, required check, changed file and review against current evidence; routes defects back instead of fixing them | The delivery record and an honest final report: verified, partial, not verified or waived |
 
 **The offer and the one question.** Agreement permits the offer, never code. Only the owner's answer to the one question approves an offer, and only an approved offer permits application code and tests. A later material change reopens only the affected agreement items or tickets; unrelated approved work continues. Tasks approved before the offer model keep that authority for their recorded scope when the owner listed them in the legacy inventory; nothing is re-asked or rewritten. A lightweight edit still gets the minimal offer; a small behavior or architecture change is not lightweight because few files change. Definitions: [VISUAL-REVIEW.md](skills/workflow/VISUAL-REVIEW.md).

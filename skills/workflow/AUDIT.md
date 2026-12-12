@@ -1,10 +1,10 @@
 # Final-state audit
 
-`workflow-execute` applies these categories to each ticket and to the integrated whole; `workflow-deliver` checks those reviews happened and their findings closed, without repeating them. Review the task's changes against the approved goal, scope, project rules and final files, including relevant untracked files, callers and documentation outside the edited set. Record material pre-existing unrelated issues separately instead of refactoring them.
+`workflow-execute` covers each ticket in the integrated review, plus any required Strict milestones; `workflow-deliver` checks those reviews happened and their findings closed, without repeating them. Review the task's changes against the approved goal, scope, project rules and final files, including relevant untracked files, callers and documentation outside the edited set. Record material pre-existing unrelated issues separately instead of refactoring them.
 
 For code changes, use this package's `code-review` skill (`../code-review/SKILL.md`); it sets the reviewer count and what counts as a finding, and it is never a reason to stage, commit, publish a tracker issue or ignore uncommitted work. For agent-document design, apply `writing-for-agents`; do not force a code diff review onto a docs-only task. When a tool, test, validator or other document reads the changed text (asserted phrases, parsed headings, counts, links), that review also follows `../code-review/BLAST-RADIUS.md`.
 
-Prefer a reviewer who did not implement the change. Give them the task record, approval, repository rules, relevant diff/files and observed verification, not a claim that everything passed. Without an independent reviewer, perform a distinct self-review and label it.
+Use the effort level in VISUAL-REVIEW.md and reviewer count in code-review step 4. Give them the task record, approval, repository rules, relevant diff/files and observed verification, not a claim that everything passed. Without an independent reviewer, perform a distinct self-review and label it.
 
 For each category record `PASS`, `ISSUE`, `NOT APPLICABLE` with a reason, or `NOT VERIFIED` with the gap. A checklist tick without inspected evidence is not a pass. An `ISSUE` needs a finding as code-review defines it; anything else is a note and starts no repair.
 

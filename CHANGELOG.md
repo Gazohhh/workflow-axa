@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.17.0 — Fewer repeated approvals and reviews (2026-12-12)
+
+- An approved install can survive an unrelated reply and a verified resume. The hook checks the task, command, root and dependency inputs again. Install permission can be withdrawn independently.
+- Revised offers can show changes since a verified decision. Without that evidence the owner sees the complete scope again. Existing presentations retain their original format.
+- Fast, Standard and Strict reviews scale with risk. The workflow groups owner decisions, includes foreseeable supporting files and batches progress updates.
+- The offline trace grader reports approval prompts, record and reviewer calls, and timing and token counts when available. Live savings remain unmeasured.
+- Includes rules 1.9.2. See [UPGRADE.md](UPGRADE.md) for installation and recovery.
+
 ## 2.16.0 — hook hardening, faster checks, CI and one evidence rule (2026-12-10)
 
 **Hook library.** The hooks' parsing now lives in `hooks/lib/` (`types`, `commands`, `shell`, `paths`, `state`, `transcript`, `session`, `checks`): one tokenizer that returns typed segments, one command table, one path check. `approval.py` no longer loads `phase_gate.py`; only `run_legacy` starts it as a separate process. `phase_gate.py` shrinks from about 3800 to about 1240 lines. In `approval.py`, `covers` is now `offer_covers`, `report_check` is `report_shown_check` and `deny` is `refuse`. Command lists only grew (PowerShell aliases, `zsh`, `cmd`, `deno`, `bun`, `php` as possible writers). `tests/test_hook_library.py` checks that every `hooks/lib` function is fully annotated and that `approval.py` decides the same without `phase_gate.py`.

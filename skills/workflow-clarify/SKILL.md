@@ -48,13 +48,13 @@ File lists and test commands wait for `workflow-specify`.
 
 ## 4. Agreement
 
-Ask the agreement question only for multi-ticket work or when something is open. Summarize every part of the agreement in plain words, with the PLAN path, then ask:
+Apply the effort and agreement rules in `../workflow/VISUAL-REVIEW.md`. Skip this question for settled Standard work on one journey or an agreement the owner already confirmed. Ask when separate agreement is required. Summarize every part of the agreement in plain words, with the PLAN path, then ask:
 
 > "Does this describe what should be built? Agree to it, or tell me what to change. Agreeing lets me write the detailed plan; no code changes until you approve that plan."
 
 **STOP.** Answering grilling, silence or a generic "go" is not agreement. Never invite approval of a plan the user hasn't seen, and never borrow shortcuts from other tasks or earlier revisions. Clarify never asks for plan approval itself and never makes an offer.
 
-By default, for one ticket with nothing open (`workflow/VISUAL-REVIEW.md` "No separate agreement"), record Agreement `not required — one-ticket offer` and invoke `workflow-specify` without the question above; the offer carries the agreement.
+For a non-Strict ticket with nothing open (`workflow/VISUAL-REVIEW.md` "No separate agreement"), record Agreement `not required — one-ticket offer` and invoke `workflow-specify` without the question above; the offer carries the agreement.
 
 Record the answer in the checkpoint `Agreement` line and DECISIONS: agreed (agreement N, date), partially agreed (reopened items go back to step 2), rejected, or an explicit waiver with its scope.
 

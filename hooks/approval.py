@@ -31,8 +31,8 @@ proven from the host transcript, never from a stored flag:
 - **Offer files** change only through `record.py offer`; a direct write to docs/plans/<task>/offers/ is refused.
 
 Operations (git writes, MCP tools) are allowed when an approved offer lists them exactly ("git commit", the MCP tool
-name). Kept safeguards from phase_gate.py (in hooks/lib/checks.py since 2.16): package installs need the owner's latest
-words, bulk deletes under .artifacts and `git clean` are refused, unresolvable shell targets are refused. Styling writes also need the machine
+name). Package installs need the owner's latest words or a verified install operation matching the root and inputs.
+Bulk deletes under .artifacts and `git clean` are refused, unresolvable shell targets are refused. Styling writes also need the machine
 CSS switch (settings.py; off by default) and no `css: never` in the project's DESIGN.md. Changing the switch needs the
 owner's Yes to the question naming that exact setting and value, once. An open rules question pauses every write.
 Task records and .artifacts stay writable. Errors fail closed for every recognised write, Skill calls included, and
@@ -110,7 +110,7 @@ def fast_allow(raw: str) -> bool:
     return True
 
 
-if __name__ == "__main__":
+if __name__ == "__main__" and sys.argv[1:2] != ["--install-operation"]:
     HOOK_INPUT = sys.stdin.read()
     if fast_allow(HOOK_INPUT):
         sys.exit(0)
@@ -228,6 +228,7 @@ class Shown(NamedTuple):
     legacy: str
     text: str
     question: str
+    grants_install: bool = False
 
     def in_text(self, message: str, before: str = "") -> bool:
         return bool(self.legacy) and self.legacy in message or ends_with(before + message, self.text) \
@@ -255,7 +256,8 @@ def ends_with(message: str, presentation: str) -> bool:
 def shown(folder: Path, offer: dict) -> Shown:
     o = offers()
     legacy = o.rendering(offer, folder) if offer.get("presentation_format", 1) == 1 else ""
-    return Shown(legacy, o.presentation(offer, folder), o.presentation(offer, folder, question=True))
+    return Shown(legacy, o.presentation(offer, folder), o.presentation(offer, folder, question=True),
+                 any(op.startswith("install: ") for op in offer["canonical"]["operations"]))
 
 
 def named_offers(text: str, question: dict | None = None) -> list[tuple[int, str, bool]]:
@@ -426,7 +428,7 @@ def valid_facts(value: Any) -> bool:
                 and isinstance(f[3], number) and isinstance(f[4], number) for f in value["facts"])
 
 
-FACT_KINDS = {"approve", "report", "shown", "other", "revoke", "restrict", "pause", "resume"}
+FACT_KINDS = {"approve", "report", "shown", "other", "revoke", "restrict", "pause", "resume", "withdraw-install"}
 
 
 def answer_to(event: Event, question: str) -> str:
@@ -471,7 +473,7 @@ def command(text: str) -> tuple[str, str] | None:
 class Facts(Record):
     """What one transcript says about one offer, in order: [time, kind, detail, lo, hi] with kind approve (detail:
     [turn, presentation]), report, shown (a message named an existing report), other (an answer that isn't an
-    approval), revoke, restrict, pause or resume. lo..hi is when it happened, in seconds: its own timestamp, or for an
+    approval), revoke, restrict, withdraw-install, pause or resume. lo..hi is when it happened, in seconds: its own timestamp, or for an
     undated fact the dated events around it in the transcript (hi None: no dated event after it, so the file's last
     change, `end`, bounds it). And the reason to give when nothing was decided in it."""
     def __init__(self, facts: Optional[list] = None, reason: str = "it was never presented in this session",
@@ -479,6 +481,10 @@ class Facts(Record):
         self.facts: list = [] if facts is None else facts
         self.reason = reason
         self.end = end
+
+
+INSTALL_ONLY = re.compile(r"(?:please )?(?:revoke|withdraw|retract) (?:the )?"
+                          r"(?:install(?:ation)? permission|permission to install|installs?|npm ci)")
 
 
 def decide(events: list[Event], rendering: Shown, offer_id: int, report_shown: Callable[[str], bool], task: str,
@@ -501,6 +507,10 @@ def decide(events: list[Event], rendering: Shown, offer_id: int, report_shown: C
             at_event += [index - 1] * (len(out.facts) - len(at_event))
         if event.kind in ("tool", "user", "answer"):
             visible_block = []
+        if rendering.grants_install and event.kind in ("user", "answer") and (on == task or (on is None and here)):
+            reply = event.text if event.kind == "user" else " ".join(map(str, event.answers.values()))
+            if checks.withdraws_install(words(QUOTED.sub(" ", reply))):
+                out.facts.append([event.time, "withdraw-install", reply[:80]])
         if event.kind == "task":
             on = event.text
         elif event.kind == "tool" and presented is None and carries(event.text, rendering, footer):
@@ -573,7 +583,7 @@ def decide(events: list[Event], rendering: Shown, offer_id: int, report_shown: C
             spoken = words(QUOTED.sub(" ", event.text))
             kind = "pause" if intent == "pause" else "resume" if intent == "resume" else \
                 "revoke" if transcript.REVOKED.search(spoken) else "restrict" if transcript.RESTRICTS.search(spoken) else None
-            if kind and (on == task or (on is None and here)):
+            if kind and not INSTALL_ONLY.fullmatch(spoken) and (on == task or (on is None and here)):
                 out.facts.append([event.time, kind, said[:80]])
     at_event += [len(events) - 1] * (len(out.facts) - len(at_event))
     seconds = [instant(e.time) for e in events]
@@ -695,7 +705,7 @@ def timeline(sessions: dict[str, Facts]) -> list:
     return out
 
 
-def fold(sessions: dict[str, Facts]) -> Status:
+def fold(sessions: dict[str, Facts], *, installing: bool = False) -> Status:
     """The offer's state after every relevant transcript of the project, the current one included, in order: an
     approval holds until a withdrawal, a narrowing or another answer to the offer; "show the report first" stays owed
     until a message names an existing report, however many sessions and refused approvals come between. A group of
@@ -721,6 +731,8 @@ def fold(sessions: dict[str, Facts]) -> Status:
         elif kind == "revoke" and s.approved:
             s.approved, s.reason = False, (f"a later owner message withdraws it (\"{detail}\"); present it again for "
                                            "a fresh approval")
+        elif kind == "withdraw-install" and installing and s.approved:
+            s.suspended = "the owner withdrew install permission"
         elif kind == "restrict" and s.approved:
             s.suspended = f"a later owner message may narrow it (\"{detail}\"); write the narrowed offer and ask again"
         elif kind in ("pause", "resume"):
@@ -804,19 +816,29 @@ def other_sessions(folder: Path, offer: dict, rendering: Shown, transcript: Path
     return found
 
 
-def validated(folder: Path, offer: dict, transcript: Path, current: list[Event]) -> tuple[bool, str]:
+def validated(folder: Path, offer: dict, transcript: Path, current: list[Event],
+              *, historical: bool = False, installing: bool = False) -> tuple[bool, str]:
     """Whether this offer is approved now, from evidence: every relevant transcript of the project, this one included,
     folded in time order. The stored decision reference is a cache of the approval that holds (for child offers and
     readers); it never approves anything by itself."""
-    if offer["state"] in ("superseded", "revoked"):
+    if offer["state"] == "revoked" or (offer["state"] == "superseded" and not historical):
         return False, f"offer #{offer['id']} is {offer['state']}"
+    if offer.get("presentation_format") == 6:
+        base = offers().revision_base(offer, folder)
+        if base is not None:
+            ok, reason = validated(folder, base, transcript, current, historical=True, installing=installing)
+            if not ok:
+                recovery = ("Use record.py offer present with --full and ask on the complete scope"
+                            if offer["state"] == "draft" else
+                            "Revoke the unusable revision and create a fresh full offer for the owner")
+                return False, f"cannot verify the approval behind this revision ({reason}). {recovery}"
     parent_id = offer["canonical"].get("parent")
     if parent_id is not None:  # C-OFFER-6: a child carries its parent's approval; it never asks the owner again
         try:
             parent = offers().load(folder, parent_id)
         except offers().OfferError as exc:
             return False, f"its parent offer can't be read ({exc})"
-        ok, reason = validated(folder, parent, transcript, current)
+        ok, reason = validated(folder, parent, transcript, current, installing=installing)
         if not ok:
             return False, f"its parent offer #{parent_id} is not approved ({reason})"
         if offer["canonical"].get("parent_provenance") != offers().load(folder, parent_id).get("decision"):
@@ -829,7 +851,7 @@ def validated(folder: Path, offer: dict, transcript: Path, current: list[Event])
         return False, (f"the project's session history can't be read ({exc}); writes under this offer wait until it "
                        "can, because a withdrawal there could not be seen")
     here = decide(current, rendering, offer["id"], report_shown_check(folder), folder.name, here=True)
-    state = fold({**others, transcript.stem: here})  # this session's undated facts are bounded by its last dated one
+    state = fold({**others, transcript.stem: here}, installing=installing)
     if state.suspended:
         return False, state.suspended
     if not state.approved:
@@ -846,6 +868,8 @@ def validated(folder: Path, offer: dict, transcript: Path, current: list[Event])
     session, turn, presentation = state.reference
     stored = offer.get("decision") or {}
     if (stored.get("session"), stored.get("turn"), stored.get("presentation")) != (session, turn, presentation):
+        if historical:
+            return False, "the earlier decision does not match the approval in the transcript"
         # R6 (audit 2026-12): kept on purpose as the single side effect of a check. C-OFFER-5 makes the stored
         # reference a cache of the approval that holds, and `record.py offer derive` (C-OFFER-6) needs the parent's
         # reference on record; derive_problem relies on this write. It changes only offers/offer-<id>.json, through
@@ -1148,15 +1172,19 @@ def problem_for(event: dict) -> str | None:
         return read_only  # every session: these skills promise to change nothing, workflow or not
     if not state["active"]:
         return None
-    install = checks.install_problem(event)
-    if install:
-        return install
     targets = shell.targets_of(event)
     command = str((event.get("tool_input") or {}).get("command", ""))
-    if targets or SETTINGS_RUN.search(command) or worktree_changes(event, project):
+    install = checks.install_problem(event)
+    if targets or install or SETTINGS_RUN.search(command) or worktree_changes(event, project):
         current = read_events(transcript, Path(project.root or project.cwd))
     else:
         current = []
+    if install:
+        if legacy_session(state, project) or not install_granted(command, project, transcript, current):
+            return install
+        read_only = read_only_problem(event, [("install", "", command)], project, transcript)
+        if read_only:
+            return read_only
     parent = derive_problem(targets, transcript, current)
     if parent:
         return parent
@@ -1463,6 +1491,31 @@ def rest_of_call(event: dict[str, Any], project: paths.Project, transcript: Path
 GIT_REDIRECT = re.compile(r'(?:^|[\s;&|(])(?:--git-dir|--work-tree)\b'
                           r'|\bGIT_(?:DIR|WORK_TREE|COMMON_DIR|INDEX_FILE|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES'
                           r'|NAMESPACE|CONFIG\w*)\s*=|-c\s*core\.(?:worktree|bare)\b', re.I)
+
+
+def install_task_active(folder: Path) -> bool:
+    try:
+        checkpoint = checks.checkpoint((folder / "PLAN.md").read_text(encoding="utf-8"))
+    except (OSError, UnicodeError):
+        return False
+    return bool(checkpoint.strip()) and not re.search(
+        r"^\s*[-*]\s*(?:Rules\s*:\s*(?:NEEDS_SETUP|BLOCKED|READ_ONLY|SETUP_ONLY)\b|"
+        r"(?:Updated\s*/\s*phase|Phase|Status)\s*:.*\b(?:closed|cancelled|canceled|paused|stopped|blocked)\b)",
+        checkpoint, re.I | re.M)
+
+
+def install_granted(command: str, project: paths.Project, transcript: Path, current: list[Event]) -> bool:
+    task = session_task(current)
+    if not task or not project.cwd or paused(current):
+        return False
+    try:
+        wanted = checks.install_operation(Path(project.cwd), command)
+    except (ValueError, OSError):
+        return False
+    found, _ = project_offers(Path(project.root))
+    return any(folder.name == task and wanted in offer["canonical"]["operations"]
+               and install_task_active(folder)
+               and validated(folder, offer, transcript, current, installing=True)[0] for folder, offer in found)
 
 
 def run_approved(command: str, project: paths.Project, event: dict) -> bool:
@@ -1823,4 +1876,12 @@ def reason_code(problem: str) -> str:
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--install-operation"]:
+        if len(sys.argv) != 3:
+            sys.exit("pass one quoted command")
+        try:
+            print(checks.install_operation(Path.cwd(), sys.argv[2]))
+        except (ValueError, OSError) as exc:
+            sys.exit(str(exc))
+        sys.exit(0)
     sys.exit(main())

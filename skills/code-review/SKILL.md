@@ -68,12 +68,13 @@ When the diff creates or changes something a person reads, run `../workflow/AUDI
 
 ### 4. Run the axes
 
-With subagents, review in a fresh one that did not build the change, in the foreground:
+For workflow changes use the effort selected in `../workflow/VISUAL-REVIEW.md`. For standalone reviews apply the same risk criteria. Always check both axes and any triggered blast radius.
 
-- **One reviewer for both axes** when the diff is one ticket or one lightweight edit, step 4b's trigger does not fire, and it is modest (about 300 changed lines or fewer in `git diff --stat`). Label it "independent, axes sequential"; it writes the two reports separately.
-- **One reviewer per axis**, both started together, for anything larger, multi-ticket or triggered.
+- **Fast**: a separate, labeled self-review after the focused check is sufficient.
+- **Standard**: one reviewer who did not build the change checks both axes in sequence on the integrated diff. Label the reports "independent, axes sequential". Ticket count alone adds no reviewers.
+- **Strict**: one independent reviewer per axis at consequential milestones and integration. Assign relevant expertise. Reuse unchanged coverage.
 
-Without subagents the builder reviews its own change, labelled "self-review", still axis by axis.
+When independent review is unavailable, label self-review, check each axis separately and report the gap. A required independent sign-off stays pending.
 
 Every brief includes the diff (in a task: the changed and untracked files), any commits, and "What counts as a finding" pasted in full.
 

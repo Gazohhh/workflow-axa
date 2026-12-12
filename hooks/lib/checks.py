@@ -5,7 +5,9 @@ Moved from phase_gate.py (audit 2026-12, A1); the checks are unchanged.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
 import os
 import re
 import stat
@@ -366,9 +368,18 @@ INSTALL = re.compile(r'(?:^|[;&|(]\s*)(?:npm\s+(?:i|install|ci|add)\b|yarn\s+(?:
 
 NPX = re.compile(r'(?:^|[;&|(]\s*)(?:npx|bunx|npm\s+exec)\s+(?:-{1,2}[\w-]*\s+)*([@\w./-]+)', re.I | re.M)
 
-INSTALL_WORD = re.compile(r'\b(?:install\w*|npm ci|npx|bunx|dlx|npm exec)\b')
+INSTALL_WORD = re.compile(r'\b(?:install\w*|npm ci|npx|bunx|dlx|npm exec|(?:p?npm|yarn) (?:add|i)|composer require)\b')
+DIRECT_INSTALL = re.compile(
+    r"^(?:(?:yes|ok|okay|please|sure|approved)[, ]+)*(?:you (?:may|can) |go ahead (?:with (?:the )?|and ))?"
+    r"(?:install(?:s)?\b|installing is (?:fine|ok|allowed)\b|run (?:npm ci|npx|bunx|npm exec)\b)")
 
-INSTALL_REFUSAL = re.compile(r"(?<!\w)(?:no|not|don'?t|never|niet|nee)(?!\w)")
+INSTALL_REFUSAL = re.compile(r"(?<!\w)(?:no|not|don'?t|never|niet|nee|geen|stop|cancel|avoid|skip|revoke[ds]?|"
+                             r"withdraw[ns]?|retract(?:ed|s)?)(?!\w)")
+
+
+def withdraws_install(words: str) -> bool:
+    return any(INSTALL_REFUSAL.search(clause) and (INSTALL_WORD.search(clause) or "dependencies" in clause)
+               for clause in CLAUSE.split(words))
 
 CLAUSE = re.compile(r'[.!?;,]+(?:\s|$)|\s+but\s+')
 
@@ -382,12 +393,68 @@ def bin_name(spec: str) -> str:
 def allows_install(words: str) -> bool:
     """The user's latest words allow installing: a clause (split at sentence punctuation, commas and "but") that
     names installing and has no refusal word. "install it, no need to ask" allows; "do not install" does not."""
-    return any(INSTALL_WORD.search(clause) and not INSTALL_REFUSAL.search(clause) for clause in CLAUSE.split(words))
+    if len(words) >= 4000 or re.search(r"\b(?:failed|fails|error|errors|succeeded|completed|worked|broken|done)\b", words):
+        return False
+    return bool(DIRECT_INSTALL.match(words)) and not withdraws_install(words)
+
+
+_INSTALL_FLAGS = frozenset(("--ignore-scripts", "--no-audit", "--no-fund", "--save-dev", "-D", "--save-exact",
+                            "--frozen-lockfile", "--immutable", "--no-interaction", "--no-scripts", "--no-plugins",
+                            "--no-dev", "--dev", "--prefer-dist", "--legacy-peer-deps"))
+_PACKAGE = re.compile(r"(?:@[a-z0-9][a-z0-9_.-]*/)?[a-z0-9][a-z0-9_.-]*(?:@[a-zA-Z0-9][a-zA-Z0-9_.-]*)?")
+_COMPOSER_PACKAGE = re.compile(r"[a-z0-9][a-z0-9_.-]*/[a-z0-9][a-z0-9_.-]*(?::[a-zA-Z0-9][a-zA-Z0-9_.-]*)?")
+_INSTALL_VERBS = {"npm": ("ci", "install", "add", "i"), "pnpm": ("install", "add", "i"),
+                  "yarn": ("install", "add"), "composer": ("install", "require")}
+
+
+def install_operation(root: Path, command: str) -> str:
+    """A repeatable offer operation for one root-level command and one set of dependency inputs."""
+    parts = command.split(" ")
+    if len(parts) < 2 or parts[1] not in _INSTALL_VERBS.get(parts[0], ()):
+        raise ValueError("use a plain npm, pnpm, yarn or composer install command")
+    manager, verb, *args = parts
+    composer = manager == "composer"
+    package = _COMPOSER_PACKAGE if composer else _PACKAGE
+    packages = [arg for arg in args if arg not in _INSTALL_FLAGS]
+    if not all(package.fullmatch(arg) for arg in packages) or (
+            packages and (verb == "ci" or (manager != "npm" and verb == "install"))):
+        raise ValueError("only simple registry package names and local install flags are supported")
+    if not root.is_absolute() or Project(str(root)).root != absolute(str(root), ""):
+        raise ValueError("use the project root")
+    manifest = "composer.json" if composer else "package.json"
+    locks = {"composer": ("composer.lock",), "npm": ("package-lock.json", "npm-shrinkwrap.json"),
+             "pnpm": ("pnpm-lock.yaml",), "yarn": ("yarn.lock",)}[manager]
+    configs = () if composer else (".npmrc", ".yarnrc", ".yarnrc.yml", "pnpm-workspace.yaml")
+    digest = hashlib.sha256(root.resolve().as_posix().encode("utf-8"))
+    present = set()
+    for name in (manifest, *locks, *configs, "AGENTS.md", "CLAUDE.md", "AGENTS.override.md", "CLAUDE.local.md"):
+        path = root / name
+        try:
+            mode = path.lstat().st_mode
+        except FileNotFoundError:
+            continue
+        if not stat.S_ISREG(mode) or path.resolve() != root.resolve() / name:
+            raise ValueError(f"{name} must be a regular project file")
+        data = path.read_bytes()
+        if name == manifest:
+            config = json.loads(data)
+            if not isinstance(config, dict) or "workspaces" in config:
+                raise ValueError("use direct permission for workspace installs")
+        if name == "pnpm-workspace.yaml":
+            raise ValueError("use direct permission for workspace installs")
+        present.add(name)
+        digest.update(name.encode("ascii") + b"\0" + hashlib.sha256(data).digest())
+    if manifest not in present:
+        raise ValueError(f"missing {manifest}")
+    locked = verb == "ci" or (composer and verb == "install") or "--immutable" in args or "--frozen-lockfile" in args
+    if locked and present.isdisjoint(locks):
+        raise ValueError("a locked restore requires its lockfile")
+    return f"install: {command} [sha256:{digest.hexdigest()}]"
 
 
 def install_problem(event: dict[str, Any]) -> str | None:
     """Loop w7 (Altinstar): `npx vitest` without node_modules downloaded vitest from the registry. In a session the
-    phase gate is active for, installs and downloading npx need the user's latest words to allow installing. The
+    phase gate is active for, check direct permission first. The offer hook also checks scoped install grants. The
     words come from the same extraction as consent: real user messages, AskUserQuestion answers and slash-command
     arguments; never tool output, task notifications or system notes."""
     if event.get('tool_name') not in SHELLS or not event.get('transcript_path'):
@@ -412,7 +479,7 @@ def install_problem(event: dict[str, Any]) -> str | None:
         state = scan(Path(str(event['transcript_path'])), Project(str(event.get('cwd') or '')).cwd)
     except (OSError, ValueError):
         return None  # judge() handles an unreadable transcript for the writes it gates
-    if not state['active'] or allows_install(state['last_words']):
+    if not state['active'] or (not state.get('install_question') and allows_install(state['last_words'])):
         return None
     return (f"workflow-axa: {what} installs packages or contacts a package registry. Never install on your own: ask "
             "the owner with the plan, or use what the project or main checkout already has (TASK-FOLDER: a fresh "

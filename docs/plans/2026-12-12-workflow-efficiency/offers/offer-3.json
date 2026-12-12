@@ -1,0 +1,57 @@
+{
+  "schema": 1,
+  "presentation_format": 5,
+  "id": 3,
+  "task": "2026-12-12-workflow-efficiency",
+  "created": "2026-12-12T10:17:41+00:00",
+  "canonical": {
+    "behaviour": "Release the reviewed workflow changes as 2.17.0 with rules 1.9.2. Push main and tag v2.17.0 to Gazohhh/workflow-axa. Update both Claude profiles and all 22 Codex skills from that release.",
+    "paths": [
+      ".artifacts/2026-12-12-workflow-efficiency/",
+      ".claude-plugin/plugin.json",
+      "CHANGELOG.md",
+      "CONTEXT.md",
+      "README.md",
+      "UPGRADE.md",
+      "VALIDATION.md",
+      "docs/ARCHITECTURE.md",
+      "docs/EVALUATION.md",
+      "docs/RULE-CONTRACTS.md",
+      "docs/plans/2026-12-12-workflow-efficiency/",
+      "hooks/",
+      "skills/",
+      "tests/",
+      "tools/"
+    ],
+    "operations": [
+      "Replace the 22 workflow skill folders under ~/.agents/skills",
+      "claude plugin marketplace update gazohhh",
+      "claude plugin update workflow-axa@gazohhh",
+      "git add",
+      "git commit",
+      "git push",
+      "git tag",
+      "python -X utf8 -I tools/verification_summary.py --run --write VALIDATION.md"
+    ],
+    "delegable_paths": [],
+    "delegable_operations": [],
+    "exclusions": [
+      "No force push, private logs, unrelated changes, paid runs or forced restarts."
+    ],
+    "conditions": [
+      "Publish the reviewed changes and release files only. Preserve local customizations and rollback copies. Update only ~/.claude, ~/.claude-redwinx and Codex."
+    ],
+    "checks": [
+      "Validate, run the offline suite, build the ZIP, verify the remote commit and tag, and compare all three installations with the release."
+    ],
+    "parent": null,
+    "parent_provenance": null
+  },
+  "hash": "80b9d7fa6275abbf",
+  "display": "",
+  "state": "draft",
+  "presentation_decision": null,
+  "decision": null,
+  "supersedes": 2,
+  "superseded_by": null
+}
