@@ -2,6 +2,10 @@
 
 Newest first. Each entry says what changed and what a project's own rules must be checked for. `scripts/rules_stamp.py` prints the entries newer than a project's `workflow-axa rules checked` line, so an audit after an update looks only at these.
 
+## 1.11.0 (2.19.0, 2026-12-12)
+
+- READINESS.md routes workflow sessions through the focused maintenance scan. **Project action:** review changed verification triggers and conflicts when relevant. Existing protections remain binding. No project migration is required.
+
 ## 1.10.0 (2.18.0, 2026-12-12)
 
 - TESTING.md separates focused development checks from release requirements. **Project action:** identify affected domains and required phases. Review broad triggers before changing them. Existing requirements remain binding.

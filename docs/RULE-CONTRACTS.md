@@ -254,7 +254,7 @@ Removed with their hooks at T20:
 |---|---|---|
 | Stop: "Done" with code changed after the last review | `workflow-deliver/scripts/completion_check.py check` before Done | `test_completion_check.py` |
 | Stop: package phase reads not opened | each phase SKILL.md names its reads; project-declared reads stay enforced at PreToolUse | `test_cutover.py` PhaseReferences, RequiredReadsThroughTheOfferChecker |
-| Stop: a BEHIND rules stamp nobody mentioned | `workflow/RULES.md`: give its SAY sentence once (and rules_stamp.py's own output says so) | — (instruction) |
+| Review changed rule sources and newer shared guidance without repeated prompts | `workflow/RULES.md` and `rule-maker/MAINTENANCE.md`. A local receipt never grants authority | `test_rules_maintenance.py` (selection and invalidation), agent confirms meaning |
 | phase_reads: per-phase read reminders | the phases name them (above); the READS table lives in `hooks/read_evidence.py` | PhaseReferences |
 | truncated_read: partial-read warnings | dropped by design (REDESIGN P9: they fired on legitimate inspection) | — |
 | duplicate_skills: pausing change skills while a copy exists | diagnose only: the session start note names the copies and the ways to settle them | `test_duplicate_skills_hook.py` |

@@ -7,6 +7,8 @@ description: "Audit, set up or check a project's agent rules (AGENTS.md, CLAUDE.
 
 Rule maker owns a project's agent instructions and documentation structure, new or existing, through three operations: audit, apply and check, plus a read-only diagnose mode for the installation. Read [rules/START.md](rules/START.md), [rules/READINESS.md](rules/READINESS.md) and [DOCS.md](DOCS.md). Ordinary work reads the shared library without running this skill.
 
+For workflow startup, use [automatic maintenance](MAINTENANCE.md). A focused review leaves the full audit available on request.
+
 ## Standing rules
 
 - Follow [the shared principle](DOCS.md#the-shared-principle): valid existing rules still pass.

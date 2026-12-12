@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "rules_version": "1.10.0",
-  "package_version": "2.18.0",
+  "rules_version": "1.11.0",
+  "package_version": "2.19.0",
   "entrypoint": "START.md",
   "files": [
     "ANGULAR.md",
@@ -37,7 +37,7 @@
   "sha256": {
     "ANGULAR.md": "fcb9d86836640d125c489e1e66bc48d8eab1bfb80090d75c8137a7f9757ba0b5",
     "CAPACITOR.md": "53faad3b7644081362d7250fcd69be1f69f216dc9c6be3f84594fecc2aa5a588",
-    "CHANGES.md": "0dae60c803472a29a2b028eb8079709bcda25318034947d75f691be12d9fbaba",
+    "CHANGES.md": "279e50243bc6c428ba685fc626d79d7b9568be2a2045513be597b4b942837835",
     "COMPATIBILITY.md": "fa91efb4a0244b5eaac192152406ea15acddc10cc992facad6031bac8e2a00c0",
     "CORE.md": "008a4081d83e52e30a18fe210d756f15c72fb0d08b454535ea276b6c02c2a24f",
     "DESIGN.md": "b4735fa5588dcfe0266b94580a8a0fe61be0809142c3d1d9c6fb6118eef1373d",
@@ -51,7 +51,7 @@
     "PIXIJS.md": "1b51064c2ee4fe4b62c04996a896b3b3d40a0136a7ce066992bf295f3136df21",
     "POLICY.md": "c33f6d150af360f7dd807eab4d317ce9abc5e1c1da752a6ad6cd16209a309d54",
     "REACT.md": "7fd5a1464c69f1feb57f37bdb22464e0a7020527222b14b7503a46755c30c0dd",
-    "READINESS.md": "62aadd96c4cd7866b147eda6814d66ad337a97fc0dbf5400415f67d98e2da220",
+    "READINESS.md": "1e2a640caa43fa73b1594b8d5b1dc22cd99576cf80b5564cf0638e424463d70f",
     "RELIABILITY.md": "1ad9387c1e2af1f7e1508d14bcd080b8d9dc21669839eeb7def2ea47f7611a57",
     "RUST.md": "6901bb75069f8829294e18bf55931471f932cb93e124bafb0bff1205a5e6f904",
     "SECURITY.md": "1ea020e7f301f05405c066c077d67a8d77521ef63043bdc14e45b1d53bf25b27",

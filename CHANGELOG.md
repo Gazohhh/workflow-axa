@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.19.0 — Automatic rule maintenance (2026-12-12)
+
+- Review changed project instructions and newer shared guidance at workflow startup. Group relevant changes into one proposal.
+- Remember reviewed inputs locally where permitted. Preserve existing project requirements, explicit approval and readiness checks.
+- Includes rules 1.11.0. See [UPGRADE.md](UPGRADE.md).
+
 ## 2.18.0 — Verification by impact (2026-12-12)
 
 - Select development checks from affected behavior. Separate release gates, estimate expensive checks and run independent jobs concurrently when safe.

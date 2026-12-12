@@ -1,6 +1,8 @@
-# Workflow AXA — 2.18.0
+# Workflow AXA — 2.19.0
 
 **One command:** `/workflow` (Claude plugin: `/workflow-axa:workflow`). The agent reads your repository, clarifies consequential choices, presents an offer and asks one question, then builds and checks the approved work. You can also ask it to **explain or review** code without creating task records or an offer.
+
+Workflow startup [reviews changed project rules](skills/rule-maker/MAINTENANCE.md) and newer guidance. It groups proposed edits into one decision and remembers reviewed inputs locally. Existing project protections stay in force.
 
 See [verification by impact](skills/workflow/VERIFICATION.md) for copy changes, payment rules, deterministic evidence reuse and release checks. Selection depends on the agent tracing the affected behavior and honoring project requirements.
 

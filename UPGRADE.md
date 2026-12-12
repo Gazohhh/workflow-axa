@@ -1,4 +1,8 @@
-# Upgrade to workflow-axa 2.18.0
+# Upgrade to workflow-axa 2.19.0
+
+## Upgrade to 2.19.0
+
+Update the Claude plugin and Codex skill folders together. Start fresh sessions. Rules 1.11.0 use the maintenance scan during workflow startup. No project migration is necessary. A first review may identify proposed changes. Check the exact proposal before approving it. Older versions ignore the local receipts and may repeat version reminders.
 
 ## Upgrade to 2.18.0
 
