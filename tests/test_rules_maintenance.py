@@ -13,7 +13,9 @@ class Maintenance(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.home = Path(tmp.name)
+        # Windows runners can supply a short-name TEMP alias. The cache guard
+        # requires the canonical home, just like a real user profile.
+        self.home = Path(tmp.name).resolve(strict=True)
         self.root = self.home / "project"
         self.root.mkdir()
         self.agents = self.root / "AGENTS.md"
@@ -23,7 +25,7 @@ class Maintenance(unittest.TestCase):
         proc = subprocess.run([sys.executable, "-X", "utf8", "-I", str(SCRIPT), str(self.root),
                                "--maintenance", *args], capture_output=True, encoding="utf8",
                               env=dict(os.environ, HOME=str(self.home), USERPROFILE=str(self.home)))
-        self.assertEqual(proc.returncode, status, proc.stderr)
+        self.assertEqual(proc.returncode, status, proc.stderr or proc.stdout)
         return json.loads(proc.stdout)
 
     def test_read_only_then_keep_and_incremental(self):
