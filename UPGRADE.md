@@ -1,4 +1,8 @@
-# Upgrade to workflow-axa 2.20.0
+# Upgrade to workflow-axa 2.20.1
+
+## Upgrade to 2.20.1
+
+Update the package and start a fresh session. No task or settings migration is required.
 
 ## Upgrade to 2.20.0
 

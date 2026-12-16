@@ -8,7 +8,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from urllib.parse import unquote, urlsplit
 
 from .types import ScanState
@@ -96,8 +96,8 @@ def add_words(state: dict[str, Any], n: int, text: str, kind: str) -> None:
     if intent is None and ('?' in raw or (_HOLD.search(words) and not _LIMIT.match(words))):
         intent = 'held'
     intents = state.setdefault('intents', {})
-    rank = {'pause': 3, 'held': 2, 'resume': 1}
-    if rank.get(intent, 0) > rank.get(intents.get(str(n)), 0) or str(n) not in intents:
+    rank: dict[str | None, int] = {'pause': 3, 'held': 2, 'resume': 1}
+    if rank.get(intent, 0) > rank.get(intents.get(str(n), ''), 0) or str(n) not in intents:
         intents[str(n)] = intent
     lifted = state.setdefault('lifted', {})
     if intents[str(n)] in ('pause', 'held') and str(n) in lifted:
@@ -193,9 +193,9 @@ def presentation_references(text: str) -> list[str]:
                 end = inline_link_end(text, after + 1)
                 if end is None:
                     break  # no malformed suffix can leak into bare path parsing
-                target = INLINE_TARGET.fullmatch(text[after + 1:end - 1])
-                if target and not (start and text[start - 1] == '!'):
-                    path = local_report_target(target.group(1) or target.group(2))
+                link_match = INLINE_TARGET.fullmatch(text[after + 1:end - 1])
+                if link_match and not (start and text[start - 1] == '!'):
+                    path = local_report_target(link_match.group(1) or link_match.group(2))
                     if path:
                         references.append(path)
                 i = end
@@ -213,6 +213,8 @@ def present_reports(state: dict[str, Any], text: str, n: int, cwd: str) -> None:
     """Bind visible report references to the workspace actually named, not the edited target's copy."""
     for reference in presentation_references(text):
         found = TASK_REVIEW.search(reference)
+        if found is None:
+            continue
         task, report = found.groups()
         prefix = reference[:found.start()]
         root = absolute(prefix, cwd) if prefix else Project(cwd).root
@@ -403,7 +405,7 @@ def scan(path: Path, cwd: str) -> ScanState:
         fold(tail, state)
     if state['lines'] and not state['parsed']:
         raise ValueError('no JSON lines')
-    return state
+    return cast(ScanState, state)
 
 
 SMALL_DASH = re.compile(r'(?:^|\s+)(?:—|–|--|-)(?:\s+|$)')

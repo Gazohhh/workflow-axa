@@ -93,6 +93,8 @@ def reply_module() -> ModuleType:
     if _REPLY is None:
         import importlib.util
         spec = importlib.util.spec_from_file_location('read_evidence', HOOKS / 'read_evidence.py')
+        if spec is None or spec.loader is None:
+            raise ImportError('No loader for the workflow helper')
         _REPLY = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(_REPLY)
     return _REPLY
@@ -140,6 +142,8 @@ class ReadEvidence:
                 self.error = EvidenceUnavailable(f'{type(error).__name__}: {error}')
         if self.error is not None:
             raise self.error
+        if self.result is None:
+            raise EvidenceUnavailable('Missing read evidence')
         return self.result
 
 
@@ -156,6 +160,8 @@ def required_reads_module() -> ModuleType:
     if name not in sys.modules:
         script = PACKAGE / 'skills' / 'rule-maker' / 'scripts' / 'required_reads.py'
         spec = importlib.util.spec_from_file_location(name, script)
+        if spec is None or spec.loader is None:
+            raise ImportError('No loader for the workflow helper')
         module = importlib.util.module_from_spec(spec)
         sys.modules[name] = module  # dataclasses look their module up while the file runs
         spec.loader.exec_module(module)
@@ -494,6 +500,8 @@ def ui_cues() -> dict[str, re.Pattern[str]]:
     script = PACKAGE / 'skills' / 'ui-design' / 'scripts' / 'review_ui_diff.py'
     try:
         spec = importlib.util.spec_from_file_location('workflow_axa_review_ui_diff', script)
+        if spec is None or spec.loader is None:
+            raise ImportError('No loader for the workflow helper')
         module = importlib.util.module_from_spec(spec)
         sys.modules[spec.name] = module  # its dataclasses look their module up while it loads
         try:

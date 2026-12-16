@@ -129,7 +129,7 @@ from typing import TYPE_CHECKING, Any, Callable, NamedTuple, Optional
 from lib import checks, paths, session, shell, state as store, transcript  # noqa: E402
 from lib.shell import (DATA_ONLY_HEREDOC, INDIRECT_LIMIT, SHELLS as SHELL_TOOLS, cannot_place,  # noqa: E402,F401
                        indirect_write, placed_text)
-from lib.types import Fact, HookEvent, Offer, Target  # noqa: E402,F401
+from lib.types import Fact, HookEvent, Offer, ScanState, Target  # noqa: E402,F401
 
 if TYPE_CHECKING:  # annotations only: instant() imports datetime when it runs
     import datetime as dt
@@ -184,7 +184,11 @@ OWNER_RUNS = (
     (re.compile(r"verification_summary\.py\b[^\n;&|]*?\s--write\b"), "`verification_summary.py --write`",
      "runs the suite and rewrites VALIDATION.md"),
 )
-LEGACY = object()  # problem_for's answer when the legacy checker decides this call
+class _Legacy:
+    """Delegate this call to the legacy checker."""
+
+
+LEGACY = _Legacy()  # problem_for's answer when the legacy checker decides this call
 
 
 # The transcript as the few events the offer checker needs
@@ -581,18 +585,19 @@ def decide(events: list[Event], rendering: Shown, offer_id: int, report_shown: C
                 presented = None
             intent = owner_intent(event.text)
             spoken = words(QUOTED.sub(" ", event.text))
-            kind = "pause" if intent == "pause" else "resume" if intent == "resume" else \
+            control_kind = "pause" if intent == "pause" else "resume" if intent == "resume" else \
                 "revoke" if transcript.REVOKED.search(spoken) else "restrict" if transcript.RESTRICTS.search(spoken) else None
-            if kind and not INSTALL_ONLY.fullmatch(spoken) and (on == task or (on is None and here)):
-                out.facts.append([event.time, kind, said[:80]])
+            if control_kind and not INSTALL_ONLY.fullmatch(spoken) and (on == task or (on is None and here)):
+                out.facts.append([event.time, control_kind, said[:80]])
     at_event += [len(events) - 1] * (len(out.facts) - len(at_event))
-    seconds = [instant(e.time) for e in events]
-    seconds = [t.timestamp() if t else None for t in seconds]
+    instants = [instant(e.time) for e in events]
+    seconds = [t.timestamp() if t else None for t in instants]
     for fact, index in zip(out.facts, at_event):
         own = seconds[index]
-        before = next((t for t in reversed(seconds[:index]) if t is not None), None)
+        preceding = next((t for t in reversed(seconds[:index]) if t is not None), None)
         after = next((t for t in seconds[index + 1:] if t is not None), None)
-        fact += [own, own] if own is not None else [before, after]
+        bounds: list[float | None] = [own, own] if own is not None else [preceding, after]
+        fact += bounds
     return out
 
 
@@ -643,6 +648,7 @@ def difference(text: str, rendering: Shown) -> str:
         same = next((i for i, (a, b) in enumerate(zip(got, wanted)) if a != b), min(len(got), len(wanted)))
         if best is None or same > best[0]:
             best = (same, wanted)
+    assert best is not None  # Both rendering variants were compared.
     same, wanted = best
     if same >= len(wanted):
         return "more text follows it"
@@ -1078,8 +1084,9 @@ def settings_answer(current: list[Event], value: str) -> str | None:
             answer = None
         elif event.kind == "question":
             hit = next((q for q in event.questions if SETTINGS_QUESTION.search(strings(q))), None)
-            question = (SETTINGS_QUESTION.search(strings(hit))[1].lower(), event.tool_id, str(hit.get("question", ""))) \
-                if hit else None
+            matched = SETTINGS_QUESTION.search(strings(hit)) if hit else None
+            question = (matched[1].lower(), event.tool_id, str(hit.get("question", ""))) \
+                if hit and matched else None
             answer = None
         elif event.kind == "answer":
             if question and question[1] and event.tool_id == question[1]:
@@ -1154,7 +1161,7 @@ def refuse(reason: str) -> int:
     return 0
 
 
-def problem_for(event: dict) -> str | None:
+def problem_for(event: dict) -> str | _Legacy | None:
     tool = event.get("tool_name") or ""
     transcript = Path(str(event.get("transcript_path") or ""))
     if not event.get("transcript_path"):
@@ -1237,7 +1244,7 @@ READ_ONLY_SKILLS = {
 READ_ONLY_HINTS = tuple(name.encode() for name in READ_ONLY_SKILLS) + (b"Route:",)
 
 
-def read_only_problem(event: dict[str, Any], targets: list[Target], project: paths.Project,
+def read_only_problem(event: dict[str, Any], targets: list[tuple[str, str, str]], project: paths.Project,
                       transcript: Path) -> str | None:
     """While the latest package skill started in this session (typed or a Skill call) is a read-only one, or the
     router's latest route notice is `Route: Inspect` with no owner message since, a project write is refused, except
@@ -1288,7 +1295,7 @@ def protected_places() -> list[tuple[str, str, bool]]:
             (str(store.log_path()), "the hooks' log", True), (str(store.log_path()) + ".1", "the hooks' log", True)]
 
 
-def protected_problem(targets: list[Target]) -> str | None:
+def protected_problem(targets: list[tuple[str, str, str]]) -> str | None:
     """R3: the hooks' cache, signing key and log are written only by the hooks. A write into them, or a delete or
     move of a folder holding them, is refused wherever it is (they sit outside the project)."""
     places = [(paths.canonical(place), what, alone) for place, what, alone in protected_places()]
@@ -1366,7 +1373,7 @@ def kept_gate_checks(event: dict) -> str | None:
     return None
 
 
-def legacy_session(state: dict, project: paths.Project) -> bool:
+def legacy_session(state: ScanState, project: paths.Project) -> bool:
     """C-LEG-1: the session is on a task approved before the offer model (in the workspace's frozen inventory, its
     Approval line unchanged, no offers). The task is the one current at the owner's last message."""
     tasks = state.get("tasks") or []
@@ -1402,7 +1409,7 @@ def run_legacy(event: dict) -> int:
 
 
 def rest_of_call(event: dict[str, Any], project: paths.Project, transcript: Path, current: list[Event],
-                 targets: list[Target]) -> str | None:
+                 targets: list[tuple[str, str, str]]) -> str | None:
     """Everything after the settings check: bulk deletes, records, the pause, and each target's authority."""
     tool = event.get("tool_name") or ""
     settings_file = settings().settings_path().resolve()
@@ -1436,19 +1443,19 @@ def rest_of_call(event: dict[str, Any], project: paths.Project, transcript: Path
                     "names the report: show it, then ask again." if owed else ""))
     root = Path(project.root or project.cwd)
     found, broken = project_offers(root)
-    usable, why, unusable = [], list(broken), []
+    usable_by_task, why_by_task, unusable_by_task = [], list(broken), []
     for folder, offer in sorted(found, key=lambda pair: -pair[1]["id"]):
         ok, reason = validated(folder, offer, transcript, current)
         if ok:
-            usable.append((folder.name, offer))
+            usable_by_task.append((folder.name, offer))
         else:
             if offer["state"] not in ("superseded", "revoked"):
-                why.append((folder.name, f"#{offer['id']} ({offer['task']}): {reason}"))
-            unusable.append((folder.name, (offer, reason)))
+                why_by_task.append((folder.name, f"#{offer['id']} ({offer['task']}): {reason}"))
+            unusable_by_task.append((folder.name, (offer, reason)))
     task = session_task(current)
-    elsewhere_tasks = nearest_first([item for item in usable if item[0] != task], task)
-    usable = own_task_offers(usable, task)  # S1: another task's approval never authorises this session
-    why, unusable = nearest_first(why, task), nearest_first(unusable, task)
+    elsewhere_tasks = nearest_first([item for item in usable_by_task if item[0] != task], task)
+    usable = own_task_offers(usable_by_task, task)  # S1: another task's approval never authorises this session
+    why, unusable = nearest_first(why_by_task, task), nearest_first(unusable_by_task, task)
     for kind, where, label in targets:
         if kind == "refused":
             return label
@@ -1721,7 +1728,7 @@ def worktree_changes(event: dict, project: paths.Project) -> list:
     return [("git", project.root or project.cwd, f"`git worktree {found[1].lower()}`")] if found else []
 
 
-def another_worktree(event: dict[str, Any], targets: list[Target], project: paths.Project) -> str | None:
+def another_worktree(event: dict[str, Any], targets: list[tuple[str, str, str]], project: paths.Project) -> str | None:
     """Offers are read from the session's worktree, so they authorise writes only there (F4). Every place is judged
     where it really lands (links resolved, the session's own folder too), and a shell command that writes is also
     judged by every path it names, since the checker can't follow every way a shell reaches a file. Records and output
@@ -1840,7 +1847,7 @@ def main() -> int:
     started, tool = time.monotonic(), str(event.get("tool_name") or "")
     try:
         problem = problem_for(event)
-        if problem is LEGACY:
+        if isinstance(problem, _Legacy):
             problem = legacy_decision(event)
     except Exception as error:  # fail closed for every recognised write, with a diagnosis
         store.log_event("approval", tool, "deny" if is_write_tool(event) else "allow", "internal-error", error, started)

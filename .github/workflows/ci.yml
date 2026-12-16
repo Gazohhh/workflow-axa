@@ -51,10 +51,6 @@ jobs:
       - name: Ruff (settings in pyproject.toml)
         run: ruff check .
       - name: Mypy on hooks/
-        # Non-blocking for now. pyproject.toml makes hooks/lib/ (module `lib`) strict, so its findings show up here
-        # first; the hook scripts above it are still loosely typed. Once this step passes, remove continue-on-error
-        # so a type error fails the build, and widen the target to the `files` list in pyproject.toml.
-        continue-on-error: true
         run: mypy hooks
 
   tests:

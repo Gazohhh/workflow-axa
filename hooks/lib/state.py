@@ -35,7 +35,7 @@ LOG_LIMIT = 1_000_000  # bytes; the log then moves to hook.log.1
 
 _SOURCE_VERSION: list[str] = []
 
-_HOOK_KEY: list[bytes] = []
+_HOOK_KEY: list[bytes | None] = []
 
 
 def source_version() -> str:
@@ -164,7 +164,7 @@ def log_event(hook: str, tool: str, decision: str, code: str, error: BaseExcepti
     try:
         import datetime as dt
         path = log_path()
-        entry = {'time': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'), 'hook': hook, 'tool': tool,
+        entry: dict[str, str | int] = {'time': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'), 'hook': hook, 'tool': tool,
                  'decision': decision, 'code': code}
         if error is not None:
             entry['error'] = f'{type(error).__name__}: {str(error)[:300]}'

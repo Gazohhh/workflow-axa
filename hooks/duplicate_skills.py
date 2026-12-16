@@ -41,7 +41,7 @@ def project_root(cwd: object) -> Path | None:
 def project_places(cwd: object) -> list[Path]:
     """Project skills folders Claude Code loads: the start folder and each parent up to the repository root."""
     top = project_root(cwd)
-    if top is None:
+    if top is None or not isinstance(cwd, str):
         return []
     start = Path(cwd)
     return [folder / '.claude' / 'skills' for folder in (start, *start.parents) if folder == top or top in folder.parents]

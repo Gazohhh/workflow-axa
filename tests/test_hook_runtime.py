@@ -58,6 +58,17 @@ class RuntimeCase(ApprovalHookCase):
             return []
 
 
+class ReadEvidenceFailures(RuntimeCase):
+    def test_missing_spec_or_loader_cannot_supply_read_evidence(self):
+        checks = self.in_process().checks
+        for spec in (None, mock.Mock(loader=None)):
+            with self.subTest(spec=spec), mock.patch.object(checks, "_REPLY", None), \
+                    mock.patch.object(checks.importlib.util, "spec_from_file_location", return_value=spec):
+                with self.assertRaises(checks.EvidenceUnavailable):
+                    checks.evidence_library()
+                self.assertIsNone(checks._REPLY)
+
+
 class LegacyRouteFailsClosed(RuntimeCase):
     """R4: whatever goes wrong in the legacy checker's process refuses the call, shell writes included."""
 

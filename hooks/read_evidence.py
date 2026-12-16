@@ -131,7 +131,8 @@ def whole_reads(block: dict) -> str:
         return ''
     if any(token in ('&&', '||') for token in tokens):
         return ''  # a successful combined result does not prove a conditional read ran
-    segments, current = [], []
+    segments: list[list[str]] = []
+    current: list[str] = []
     for token in tokens + [';']:
         if token in (';', '&&', '||', '\n'):
             if current:
@@ -212,7 +213,7 @@ def scan_reads(path: Path, entry_required: bool = True) -> dict:
     loaded: set[str] = set()
     inputs: list[str] = []
     complete: list[str] = []
-    pending: dict[str, tuple[str, str]] = {}
+    pending: dict[str, tuple[str, bool]] = {}
     visible = False
     tdd = False
     code = False
@@ -242,7 +243,7 @@ def scan_reads(path: Path, entry_required: bool = True) -> dict:
             for result in content if isinstance(content, list) else []:
                 if not isinstance(result, dict) or result.get('type') != 'tool_result':
                     continue
-                read, loads = pending.pop(result.get('tool_use_id'), ('', False))
+                read, loads = pending.pop(result.get('tool_use_id', ''), ('', False))
                 if read and complete_result(entry, result):
                     inputs.append(read)
                     complete.extend(read.splitlines())
@@ -274,7 +275,7 @@ def scan_reads(path: Path, entry_required: bool = True) -> dict:
                 called = own_skill(str(data.get("skill", "")).lstrip("/"))
                 session = session or called is not None
                 entered = entered or called == "workflow" or called in _transcript.PHASES
-                if called in reads:
+                if called is not None and called in reads:
                     loaded.add(called)
                 if called:
                     skill, skill_at = called, owner

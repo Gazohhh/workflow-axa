@@ -704,7 +704,7 @@ def shell_writes(command: str, cwd: str | None, powershell: bool = False,
         if here is None and not re.match(r'^(?:[A-Za-z]:|[\\/]|~)', target):
             writes.append(('ambiguous', target, label))  # relative to a folder an unresolved variable named
             return
-        writes.append(('path', absolute(target, here), label))
+        writes.append(('path', absolute(target, here or ''), label))
 
     def unplaced(target: str, reason: str) -> None:
         target = expand(target)
@@ -783,11 +783,11 @@ def shell_writes(command: str, cwd: str | None, powershell: bool = False,
                 if '$' in target or (here is None and not re.match(r'^(?:[A-Za-z]:|[\/]|~)', target)):
                     here = None  # unresolved: later relative writes need an explicit path
                 else:
-                    here = absolute(target, here)
+                    here = absolute(target, here or '')
         elif name == 'git':
-            found = git_writes(args, here or '')
+            git_targets = git_writes(args, here or '')
             writes += [('ambiguous', '', label) if here is None and not re.match(r'^(?:[A-Za-z]:|/)', repo) else
-                       (kind, repo, label) for kind, repo, label in found]
+                       (kind, repo, label) for kind, repo, label in git_targets]
         elif name in SUBSHELLS:
             given = subshell_text(name, args)
             if given is None:
@@ -813,17 +813,17 @@ def shell_writes(command: str, cwd: str | None, powershell: bool = False,
             if program:
                 indirect(' '.join(f'"{p}"' if ' ' in p else p for p in [program] + parts), f'`{words[0]}`')
         elif name in ('xargs', 'parallel'):
-            inner, i = [], 0
+            argv, i = [], 0
             while i < len(args):
                 if args[i] in ('-I', '-n', '-L', '-P', '-s', '-d', '-E', '-a', '--arg-file', '--delimiter', '-j'):
                     i += 2
                 elif args[i].startswith('-'):
                     i += 1
                 else:
-                    inner = unwrap(args[i:], None, powershell)
+                    argv = unwrap(args[i:], None, powershell)
                     break
-            if inner and classify(program_name(inner[0], powershell), inner[1:], powershell) == 'write':
-                writes.append(('unplaced', '', f'`{name} {inner[0]}` runs a writer on names it reads while running'))
+            if argv and classify(program_name(argv[0], powershell), argv[1:], powershell) == 'write':
+                writes.append(('unplaced', '', f'`{name} {argv[0]}` runs a writer on names it reads while running'))
         elif name == 'find':
             roots = []
             for arg in args:
@@ -833,9 +833,9 @@ def shell_writes(command: str, cwd: str | None, powershell: bool = False,
             writer = '-delete' in args
             for i, arg in enumerate(args):
                 if arg in ('-exec', '-execdir', '-ok', '-okdir') and i + 1 < len(args):
-                    inner = unwrap(args[i + 1:], None, powershell)
-                    end = next((k for k, w in enumerate(inner) if w in (';', '\\;', '+')), len(inner))
-                    writer = writer or (bool(inner) and classify(program_name(inner[0], powershell), inner[1:end],
+                    argv = unwrap(args[i + 1:], None, powershell)
+                    end = next((k for k, w in enumerate(argv) if w in (';', '\\;', '+')), len(argv))
+                    writer = writer or (bool(argv) and classify(program_name(argv[0], powershell), argv[1:end],
                                                                  powershell) == 'write')
                 elif arg in ('-fprint', '-fprint0', '-fprintf', '-fls') and i + 1 < len(args):
                     add(args[i + 1], f'`find {arg}` writing {args[i + 1]}')
@@ -1146,7 +1146,9 @@ def shell_report_paths(command: str, cwd: str, powershell: bool = False) -> list
     paths: list[str] = []
 
     def expand(value: str) -> str:
-        return re.sub(r'\$\{?(\w+)\}?', lambda match: names.get(match.group(1), match.group(0)), value)
+        def replace(match: re.Match[str]) -> str:
+            return names.get(match.group(1), match.group(0))
+        return re.sub(r'\$\{?(\w+)\}?', replace, value)
 
     for words, redirects in segments(lex(text, powershell)):
         if len(words) >= 3 and re.fullmatch(r'\$[A-Za-z_]\w*', words[0]) and words[1] == '=':

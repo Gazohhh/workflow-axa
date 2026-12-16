@@ -100,6 +100,8 @@ if os.path.dirname(os.path.abspath(__file__)) not in sys.path:  # -I leaves the 
 
 # The shared parsing library (audit 2026-12, A1): this file keeps the legacy checker; the names below are re-exported
 # so the legacy code and its tests read them as before.
+from typing import Literal  # noqa: E402
+from lib.types import ScanState  # noqa: E402
 from lib.paths import (RECORD, SPAR_RECORD, LOCAL_SHARE, Project, absolute, canonical, common_dir, is_absolute,  # noqa: E402,F401
                        key, local_hosts, plain_file, plain_unc, relative, slash, under, worktree)
 from lib.state import (CACHE_DAYS, DEFAULT_CACHE_DIR, HOOK_SOURCES, LOG_LIMIT, axa_home, digest, hook_key,  # noqa: E402,F401
@@ -143,7 +145,7 @@ REPORT_WAIVER = re.compile(
     r"|review\.html\s+(?:is\s+)?not\s+needed)\b", re.I)
 
 
-def report_waived(state: dict, task: str) -> bool:
+def report_waived(state: ScanState, task: str) -> bool:
     """A real owner message of this task declines the plan report (NO_REPORT or REPORT_WAIVER). Interim relief for
     P1/P2: the waiver and a later bare "Approve" combine. A report the owner later approves still counts as well. A
     message sent before any task was recorded counts only when this session has no other task (unambiguous)."""
@@ -245,7 +247,7 @@ def changed_files(root: str) -> list[str] | None:
     return files
 
 
-def lightweight_commit_problem(target: tuple[str, str, str], state: dict, root: str, listed: set[str],
+def lightweight_commit_problem(target: tuple[str, str, str], state: ScanState, root: str, listed: set[str],
                                line: str = 'Lightweight edit') -> str | None:
     """Putten (2026-11-07): None when this `git commit` only commits the recorded lightweight files (plus task records)
     and the owner's latest message asks for it, otherwise why not. Push, amend and other git writes are never covered.
@@ -276,7 +278,7 @@ def report_file(folder: Path | None, name: str) -> Path | None:
     return None
 
 
-def report_check(state: dict, task: str, name: str, answer: int, folder: Path | None) -> str:
+def report_check(state: ScanState, task: str, name: str, answer: int, folder: Path | None) -> str:
     """'' when the owner's answer at `answer` covers the exact bytes shown: the fingerprint recorded before the report's
     last presentation before that answer, the same at the answer, and the same now. Otherwise why not."""
     report_key = name.lower()
@@ -308,13 +310,13 @@ def report_check(state: dict, task: str, name: str, answer: int, folder: Path | 
     return ''
 
 
-def no_report_route(quote: str, state: dict, task: str) -> bool:
+def no_report_route(quote: str, state: ScanState, task: str) -> bool:
     """The approval needs no report bytes: the quoted answer declines the report, or (T7, P1/P2) another owner message
     of the task did."""
     return bool(NO_REPORT.search(quote)) or report_waived(state, task)
 
 
-def chat_shown(state: dict, task: str, revision: int, single: bool, kind: str = 'chat_presented'):
+def chat_shown(state: ScanState, task: str, revision: int, single: bool, kind: Literal['chat_presented', 'chat_roots'] = 'chat_presented'):
     """When the revision was presented in chat. T7 (P3): with exactly one plan revision in the task's checkpoint
     (`single`), a chat presentation that names the plan and the task path but no revision presents that revision."""
     shown = state.get(kind, {}).get(task, {})
@@ -324,7 +326,7 @@ def chat_shown(state: dict, task: str, revision: int, single: bool, kind: str = 
     return found
 
 
-def consent_at(quote: str, state: dict, task: str, reports: tuple[str, ...] = (), revisions: tuple[int, ...] = (),
+def consent_at(quote: str, state: ScanState, task: str, reports: tuple[str, ...] = (), revisions: tuple[int, ...] = (),
                folder: Path | None = None, why: list | None = None, used: list | None = None,
                single: bool = False, waiver: bool = True) -> int | None:
     """Where the whole real answer came after this report was shown, for the exact report bytes (report_check), or None.
@@ -338,7 +340,7 @@ def consent_at(quote: str, state: dict, task: str, reports: tuple[str, ...] = ()
     return _consent_at(quote, state, task, reports, revisions, folder, why, used, single, waiver)
 
 
-def _consent_at(quote: str, state: dict, task: str, reports: tuple[str, ...], revisions: tuple[int, ...],
+def _consent_at(quote: str, state: ScanState, task: str, reports: tuple[str, ...], revisions: tuple[int, ...],
                 folder: Path | None, why: list | None, used: list | None, single: bool, waiver: bool) -> int | None:
     start = presentation_start(quote, state, task, reports, revisions, single, waiver)
     if start is None:
@@ -371,7 +373,7 @@ def _consent_at(quote: str, state: dict, task: str, reports: tuple[str, ...], re
     return None
 
 
-def presentation_start(quote: str, state: dict, task: str, reports: tuple[str, ...], revisions: tuple[int, ...],
+def presentation_start(quote: str, state: ScanState, task: str, reports: tuple[str, ...], revisions: tuple[int, ...],
                        single: bool = False, waiver: bool = True) -> int | None:
     shown = state.get('report_presented', {}).get(task, {})
     if reports:
@@ -391,7 +393,7 @@ WAITING_APPROVAL = re.compile(r'\b(?:approval|implementation|decision)\s+(?:(?:i
 REFUSED_APPROVAL = re.compile(r'\b(?:not|never|no)\s+(?:yet\s+)?approved\b|\bunapproved\b', re.I)
 
 
-def revoked_after(state: dict, task: str, after: int = -1) -> bool:
+def revoked_after(state: ScanState, task: str, after: int = -1) -> bool:
     """A withdrawal belongs to the task active/named at that actual user message."""
     return any(n > after and state.get('user_tasks', {}).get(str(n), '*') in (task, '*')
                and REVOKED.search(words) for n, words, _t, _k in state.get('users', []))
@@ -399,12 +401,12 @@ def revoked_after(state: dict, task: str, after: int = -1) -> bool:
 
 def earlier_consent(transcript: Path, quote: str, task: str, cwd: str, reports: tuple[str, ...] = (),
                     revisions: tuple[int, ...] = (), budget: float = 2.5, folder: Path | None = None,
-                    recorded: frozenset = frozenset(), current: dict | None = None,
+                    recorded: frozenset = frozenset(), current: ScanState | None = None,
                     used: list | None = None, single: bool = False) -> tuple[bool, str]:
     """The same test in sibling transcripts (earlier sessions of this project) that name this task's folder, and why an
     approval found there does not carry over: the report bytes differ from those presented and approved (report_check),
     a later revocation, a later stop without a continuation since, or a later restriction the checkpoint does not record."""
-    if revoked_after(current or {}, task):
+    if current and revoked_after(current, task):
         return False, 'a real user message in the current session withdraws that approval'
     started = time.monotonic()
     try:
@@ -422,7 +424,8 @@ def earlier_consent(transcript: Path, quote: str, task: str, cwd: str, reports: 
             state = scan(sibling, cwd)
         except (OSError, ValueError):
             continue
-        why, names = [], []
+        why: list[str] = []
+        names: list[str] = []
         at = consent_at(quote, state, task, reports, revisions, folder, why, names, single)  # same task, bytes, revision
         if at is None:
             note = note or (f'in an earlier session, {why[0]}' if why else '')
@@ -436,7 +439,7 @@ def earlier_consent(transcript: Path, quote: str, task: str, cwd: str, reports: 
     return False, note
 
 
-def later_problem(state: dict, at: int, task: str, current: dict | None, recorded: frozenset) -> str:
+def later_problem(state: ScanState, at: int, task: str, current: ScanState | None, recorded: frozenset) -> str:
     """Why an approval found at message `at` of an earlier session no longer holds: a later withdrawal, a stop with no
     continuation since (there or in the current session), or a later restriction the checkpoint does not record."""
     later = [(n, words) for n, words, _t, _k in state['users'] if n > at
@@ -447,11 +450,14 @@ def later_problem(state: dict, at: int, task: str, current: dict | None, recorde
     intents = state.get('intents', {})
     said = lambda n, w: intents[str(n)] if str(n) in intents else control_intent(w)
     stopped = [n for n, words in later if said(n, words) == 'pause']
+    current_intents = current.get('intents', {}) if current else {}
+    current_tasks = current.get('user_tasks', {}) if current else {}
+    current_users = current.get('users', []) if current else []
     if stopped and not any(n > stopped[-1] and said(n, w) == 'resume' for n, w in later) \
-            and not any(((current or {}).get('intents', {}).get(str(_n)) if str(_n) in (current or {}).get('intents', {})
+            and not any((current_intents.get(str(_n)) if str(_n) in current_intents
                          else control_intent(w)) == 'resume'
-                        and (current or {}).get('user_tasks', {}).get(str(_n), '*') in (task, '*')
-                        for _n, w, _t, _k in (current or {}).get('users', [])):
+                        and current_tasks.get(str(_n), '*') in (task, '*')
+                        for _n, w, _t, _k in current_users):
         return 'that session was stopped after the approval and nobody has asked to continue since'
     for n, words in later:
         if RESTRICTS.search(words) and bare(words) not in recorded:
@@ -460,7 +466,7 @@ def later_problem(state: dict, at: int, task: str, current: dict | None, recorde
 
 
 def earlier_small_yes(transcript: Path, quotes: list[str], task: str, cwd: str, files: list[str], description: str,
-                      current: dict, recorded: frozenset, budget: float = 2.5) -> bool:
+                      current: ScanState, recorded: frozenset, budget: float = 2.5) -> bool:
     """T7 (P5): the small change's quoted yes, given in an earlier session after the same offer (same files and
     description), carries over unless later_problem finds a withdrawal, stop or unrecorded restriction."""
     if revoked_after(current, task):
@@ -483,7 +489,8 @@ def earlier_small_yes(transcript: Path, quotes: list[str], task: str, cwd: str, 
         root = key(Project(cwd).root)
         if small_yes_problem(quotes, state, task, files, description, root) is not None:
             continue
-        return not later_problem(state, small_offer_start(state, task, files, description, root), task, current,
+        start = small_offer_start(state, task, files, description, root)
+        return start is not None and not later_problem(state, start, task, current,
                                  recorded)
     return False
 
@@ -500,7 +507,7 @@ class RecordFix(str):
 RECORD_EXAMPLE = '`- Approval (gate two): r1 approved, <date>, no report: "<the owner\'s whole message>"`'
 
 
-def unmatched_quote(quote: str, state: dict, task: str, reports: tuple[str, ...], revisions: tuple[int, ...],
+def unmatched_quote(quote: str, state: ScanState, task: str, reports: tuple[str, ...], revisions: tuple[int, ...],
                     single: bool = False) -> str | None:
     """Why a quoted answer was not found, when the cause is known: the quote is only part of a real message given after
     the plan was shown (a record fix), or the matching message came before any presentation (missing consent)."""
@@ -567,7 +574,7 @@ TEST_FILE = re.compile(r'(?:^|/)(?:tests?|__tests__|spec)/[^/]+$|(?:^|/)test_[^/
                        r'|[^/]+[._-](?:test|spec)\.[A-Za-z0-9]+$|[^/]+Test\.(?:php|java|kt|cs)$', re.I)
 
 
-def small_offer_start(state: dict, task: str, files: list[str], description: str, root: str | None = None) -> int | None:
+def small_offer_start(state: ScanState, task: str, files: list[str], description: str, root: str | None = None) -> int | None:
     """The first offer, shown while this task was current, whose `Small change:` line lists exactly the same file set
     (order and spacing ignored) and the same description (SP8, whitespace-normalized) as the checkpoint line. A line
     edited later to add a file or change what changes needs a new offer. With `root`, only an offer shown in that
@@ -583,7 +590,7 @@ class Reconfirm(str):
     refusal asks for a new yes on a separate Reconfirmed line, so the original quote stays as recorded."""
 
 
-def small_yes_problem(quotes: list[str], state: dict, task: str, files: list[str], description: str,
+def small_yes_problem(quotes: list[str], state: ScanState, task: str, files: list[str], description: str,
                       root: str | None = None) -> str | None:
     """Why these quotes are not each the whole of a real user message after this session's offer of the same file set
     and description, given while this task was current (T7) and not withdrawn since, or None."""
@@ -602,7 +609,7 @@ def small_yes_problem(quotes: list[str], state: dict, task: str, files: list[str
     return None
 
 
-def small_approval_problem(text: str, state: dict, task: str, files: list[str], transcript: Path | None = None,
+def small_approval_problem(text: str, state: ScanState, task: str, files: list[str], transcript: Path | None = None,
                            cwd: str = '') -> str | None:
     """Why the Approval line does not carry the owner's yes to this small change, or None. The yes must be the whole of
     a real user message after the offer, not withdrawn since; stop and pause handling stay in judge(). A later session
@@ -620,7 +627,10 @@ def small_approval_problem(text: str, state: dict, task: str, files: list[str], 
         return 'the Approval line quotes none of the owner\'s words'
     if refuses(quotes):
         return 'the Approval line quotes a refusal or delay'
-    description = small_description(SMALL_LINE.search(text).group(1))
+    small = SMALL_LINE.search(text)
+    if small is None:
+        return 'the checkpoint has no small change description'
+    description = small_description(small.group(1))
     why = small_yes_problem(quotes, state, task, files, description)
     if why is None:
         return None
@@ -636,7 +646,7 @@ def small_approval_problem(text: str, state: dict, task: str, files: list[str], 
     return Reconfirm(why)
 
 
-def small_route_problem(target: tuple[str, str, str], files: list[str], text: str, state: dict, task: str,
+def small_route_problem(target: tuple[str, str, str], files: list[str], text: str, state: ScanState, task: str,
                         root: str, transcript: Path | None = None, cwd: str = '') -> str | None:
     """A write under a valid Small change line in a task without a plan report: only the listed existing files, and
     only after the owner's quoted yes. Git writes need the same yes; their files are separate path targets (H3)."""
@@ -690,7 +700,7 @@ def has_plan_report(folder: Path) -> bool:
         return False
 
 
-def approval_problem(text: str, state: dict, task: str, transcript: Path, cwd: str, folder: Path | None = None,
+def approval_problem(text: str, state: ScanState, task: str, transcript: Path, cwd: str, folder: Path | None = None,
                      used: list | None = None) -> str | None:
     """Why the checkpoint's Approval line does not authorise implementation, or None. `used` collects the reports whose
     approved bytes were verified."""
@@ -740,7 +750,7 @@ def approval_problem(text: str, state: dict, task: str, transcript: Path, cwd: s
     single = len(set(revisions) | set(other_revisions)) == 1  # T7 (P3): exactly one plan revision in the checkpoint
 
     def holds(quote: str) -> bool:
-        why = []
+        why: list[str] = []
         if consent_at(quote, state, task, reports, tuple(revisions), folder, why, used, single) is not None:
             return True
         notes.extend(why)
@@ -832,7 +842,7 @@ def covers(allowed: list[str], where: str, root: str) -> bool:
     return any(rel == key(p.rstrip('/')) or (p.endswith('/') and rel.startswith(key(p))) for p in allowed)
 
 
-def task_plan(task: str, state: dict, root: str) -> Path:
+def task_plan(task: str, state: ScanState, root: str) -> Path:
     """The task's PLAN.md in this worktree, or where the session wrote its records for a task that spans several
     repositories (Core plus client and module repos). A linked worktree of the same repository never borrows another
     worktree's records."""
@@ -843,7 +853,7 @@ def task_plan(task: str, state: dict, root: str) -> Path:
     return plan
 
 
-def approved_write_paths(task: str, state: dict, root: str, project: 'Project', transcript: Path) -> list[str]:
+def approved_write_paths(task: str, state: ScanState, root: str, project: 'Project', transcript: Path) -> list[str]:
     """The write_paths a task's valid approval grants, or [] when it has no valid approval, no plan report, no
     write_paths or an unreadable list. Used only to narrow the task-switch stop (H3), never to grant a write."""
     plan = task_plan(task, state, root)
@@ -878,7 +888,7 @@ def scope_problem(target: tuple[str, str, str], root: str, folder: Path, reports
             "revision, present it and get it approved before this edit. Task records and .artifacts stay writable.")
 
 
-def authority_problem(target: tuple[str, str, str], state: dict, project: Project, transcript: Path) -> str | None:
+def authority_problem(target: tuple[str, str, str], state: ScanState, project: Project, transcript: Path) -> str | None:
     kind, where, label = target
     root = project.root_of(where) if where else project.root
     try:
@@ -1087,7 +1097,7 @@ def judge(event: dict) -> int:
     return 0
 
 
-def worktree_copy_note(target: tuple[str, str, str], state: dict, project) -> str:
+def worktree_copy_note(target: tuple[str, str, str], state: ScanState, project) -> str:
     """T5 of 2026-11-12 (E4, E10, E11): in a linked worktree, say when its copy of the task's PLAN.md differs from the
     main checkout's. The refusal itself is unchanged: a linked worktree never borrows another worktree's records."""
     root = project.root_of(target[1]) if target[1] else project.root
@@ -1206,9 +1216,9 @@ def fingerprints(event: dict) -> int:
             if not roots or not project.contains(roots[-1][1]):
                 continue
             folder = Path(roots[-1][1]) / 'docs' / 'plans' / task
-            path = report_file(folder, name)
-            if path:
-                lines.append((REPLY_MARK, f'docs/plans/{task}/{"reviews/" if path.parent.name == "reviews" else ""}{path.name}', path))
+            report_path = report_file(folder, name)
+            if report_path:
+                lines.append((REPLY_MARK, f'docs/plans/{task}/{"reviews/" if report_path.parent.name == "reviews" else ""}{report_path.name}', report_path))
     out = []
     for mark, shown, path in lines:
         try:

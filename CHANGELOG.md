@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.20.1 — Hook type fixes (2026-12-16)
+
+- Resolve 77 mypy findings in the hooks and make the hook type check mandatory in CI. Add a regression test for missing read-evidence loaders.
+
 ## 2.20.0 — Workflow evolution (2026-12-16)
 
 - Add Blast Radius, Retro, Reframe and Formal Verify. Scope approval revisions by requirement and coordinate up to two explicitly authorized workers. Read legacy checkpoints and offers.
