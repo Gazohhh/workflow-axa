@@ -5,7 +5,7 @@ description: "Use for any request to change, move or delete code or files in a r
 
 # Workflow
 
-Route by intent and authority. **Pick the recipe (§3), then invoke the phase skill §4 selects for changes; inspection stays read-only.** Ask readiness blockers first, then §2's identity question and §3's classification question only when they are needed; behaviour questions belong to `workflow-clarify`. Write for someone new to the project ([WRITING.md](WRITING.md)).
+Route by intent and authority. **Pick the playbook (§3), then invoke the phase skill §4 selects for changes; inspection stays read-only.** Ask readiness blockers first, then §2's identity question and §3's classification question only when they are needed; behaviour questions belong to `workflow-clarify`. Write for someone new to the project ([WRITING.md](WRITING.md)).
 
 ## 1. Check rules readiness
 
@@ -19,16 +19,16 @@ Read [RULES.md](RULES.md) before planning or writing; check adequacy even if rul
 4. Checkpoint before lengthy discovery; without files disclose what cannot survive.
 5. A message that does not clearly belong to the active task: answer a question without touching records. Before any change, ask "part of <task>, or separate?", checkpoint and offer a fresh session.
 
-## 3. Pick the recipe
+## 3. Pick the playbook
 
 1. At task entry and for each new request on existing work, use the request, the relevant code and the recorded decisions to settle three things: the outcome wanted, whether a change is requested, and whether existing behaviour is preserved, corrected or replaced. Reuse a pick already made for this same request; a phase transition is not a new request.
-2. Match the work to one row of [flows/INDEX.md](flows/INDEX.md), add its modifiers (UI, Security, Compatibility) and read only that recipe. Load `ui-design` only for the ui recipe or the UI modifier. Inspect is a read-only route with no recipe file.
+2. Match the work to one row of [flows/INDEX.md](flows/INDEX.md), add its modifiers (UI, Security, Compatibility) and read only that playbook. Load `ui-design` only for the ui playbook or the UI modifier. Inspect is a read-only route with no playbook file.
 3. **Not sure** means two routes fit that need different behaviour, permissions or acceptance, or the outcome (or whether a change is wanted) isn't stated. Needing several references is not uncertainty. Then ask with the question tool: *Fix something broken · Add or change a feature · Start a new project · Only investigate*, plus Other, recommended answer first with one line why. Ask at most once for the task, and once more for each later revision that changes, or may change, the kind of work. Never ask small versus complex bug. An unanswered classification question stays pending, and a new session does not reset it; until it is answered, only read-only work continues.
 4. **Other** with a clear outcome: build the steps from the phases. A vague Other: Inspect first, then ask through `grilling`; never repeat the classification menu.
-5. Once the route is settled, show one line before substantive work: `Recipe: <name> (<plain meaning>) — <reason tied to this request>. Say so if you meant something else.` Name modifiers by their effect here, for example `plus Compatibility: saved quotations keep working`. For Inspect: `Route: Inspect — <reason>. Say so if you meant something else.` Show it at task entry, revision entry and resume, lightweight edits included; once per entry, even when the router and clarify both run. Text written before tool calls may reach the owner only as a summary: when the line came before tool calls, repeat it at the top of that turn's final message or first question round. It is a notice, not a question: continue within the current authority. Record the pick and the classification-question reference in the checkpoint ([TASK-FOLDER.md](TASK-FOLDER.md)); Inspect creates no records.
+5. For hosts with a legacy hook that only recognizes `Recipe:`, keep that prefix until the matching hook is available. Once the route is settled, show one line before substantive work: `Playbook: <name> (<plain meaning>) — <reason tied to this request>. Say so if you meant something else.` Name modifiers by their effect here, for example `plus Compatibility: saved quotations keep working`. For Inspect: `Route: Inspect — <reason>. Say so if you meant something else.` Show it at task entry, revision entry and resume, lightweight edits included; once per entry, even when the router and clarify both run. Text written before tool calls may reach the owner only as a summary: when the line came before tool calls, repeat it at the top of that turn's final message or first question round. It is a notice, not a question: continue within the current authority. Record the pick and the classification-question reference in the checkpoint ([TASK-FOLDER.md](TASK-FOLDER.md)); Inspect creates no records.
 6. On resume, or when later evidence or the owner's correction changes the pick, read [RECIPE-CHANGES.md](RECIPE-CHANGES.md) first.
 
-When something a recipe needs is missing, use [FALLBACKS.md](FALLBACKS.md).
+When something a playbook needs is missing, use [FALLBACKS.md](FALLBACKS.md).
 
 ## 4. Route to the phase
 
@@ -47,6 +47,8 @@ Inspect with read-only tools and relevant available specialists: `code-review`, 
 Invoke with the skill tool (`workflow-axa:<name>`) or read its SKILL.md whole. The table routes; it does not replace a phase. Missing skills block only their phase.
 
 **Every change** gets an offer and the one question (`workflow-specify` step 5). Make and present it only through `workflow-specify`: it records the offer with `record.py offer create` and shows the presentation `record.py offer present` prints. An offer in your own words, or any other question, can't be approved: the hook refuses the edit that follows. The plan report is built only on *Show review.html first* or when the owner asks for it. One-ticket work, a small visible change included, gets one ticket and its offer.
+
+A substantive goal changes outcomes, decisions or risk. Changing cancellation policy qualifies. A settled visible label still requires a scoped offer. An internal typo may qualify below.
 
 **Lightweight edit**: exact, low-risk, no observable behavior, architecture, interface, dependency or security change. A visible behavior change, however small and fully specified, is not lightweight: it gets the one-ticket offer. Neither is an edit that fires the blast-radius trigger in code-review step 4b (an exported symbol, schema, API shape, configuration key, saved data and the rest of that list); a docs fix whose text only tests read stays lightweight, and its check runs those tests. Before an edit is called lightweight, its one-line why names what outside the diff reads what changes, or "nothing", checked against that trigger list. A lightweight edit gets the minimal offer (its files, its check and a one-line why) through `workflow-specify` step 5, and is still asked the one question. After the answer, verify, review once per [AUDIT.md](AUDIT.md), then short `workflow-deliver`.
 

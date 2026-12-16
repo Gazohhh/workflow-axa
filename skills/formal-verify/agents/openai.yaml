@@ -1,0 +1,5 @@
+interface:
+  display_name: "Formal Verify"
+  short_description: "Manually create, check or maintain a project-specific formal verification skill."
+policy:
+  allow_implicit_invocation: false

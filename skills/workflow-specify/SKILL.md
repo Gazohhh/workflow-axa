@@ -31,6 +31,12 @@ Write TODO in the `workflow/TASK-FOLDER.md` format via `record.py`. Each ticket 
 
 Done when the graph has no cycles, every requirement and acceptance item has a ticket and each ticket traces back to one, and parallel tickets share no file.
 
+## Batch scope and worker limits
+
+Group compatible tickets in one offer. Keep `behaviour` a stable, accurate goal. Put each independently editable outcome in `requirements`, for example `{"R1":"The checkout button reads Review order","R2":"Click opens the order summary"}`. Keep IDs stable across revisions. Preserve all unchanged values. Use the generated comparison, including removals and changed permissions. Never paraphrase it. A draft correction grants nothing.
+
+For automatic scheduling name exact delegated paths and operations, include `.artifacts/workflow-axa/` in coordinator paths and show `worker_cap` of 1 or 2. Follow the labelled ticket fields in `../workflow-execute/SKILL.md` under Swarm execution. Keep shared writes serial. Omit the cap when automatic scheduling is out of scope. An extension retains the map and cap. Supply both again on a replacement when retained. Old offers without a cap never start workers automatically.
+
 ## 3. Name the bigger checks
 
 Before naming checks in any offer, apply impact selection in `../workflow/VERIFICATION.md`. Separate the focused development checks from release-only requirements. Include the reason for an expensive suite and its estimated time. Keep a plain copy edit on the minimal route when eligible.

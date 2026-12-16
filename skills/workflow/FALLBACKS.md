@@ -1,6 +1,6 @@
 # Fallbacks
 
-When something a recipe needs is missing, don't stop silently and don't pretend. Use the named fallback, say it once, and keep going.
+When something a playbook needs is missing, don't stop silently and don't pretend. Use the named fallback, say it once, and keep going.
 
 **Say it once:** "Fallback: **<name>**: I'll do X instead; Y stays unverified."
 **Record it:** where task records exist, one FINDINGS line `Fallback: <name> — <substitute>; <evidence>; <remaining limitation>`, updated when the gap closes. Without task records it stays in chat. Delivery lists only the gaps that remain, keeping enforcement limits apart from missing verification.

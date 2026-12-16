@@ -149,7 +149,7 @@ class CodeReviewChecks(unittest.TestCase):
 
     def test_blast_radius_step(self):
         body = flat("code-review")
-        for phrase in ("### 4b. Blast radius", "[BLAST-RADIUS.md](BLAST-RADIUS.md)",
+        for phrase in ("### 4b. Blast radius", "`../blast-radius/SKILL.md`",
                        "anything outside the diff reads what changed",
                        "Put the result under `## Standards` as its own item, \"Blast radius\"",
                        "reopen any assumption that the implementation or new evidence changes or contradicts",
@@ -163,15 +163,16 @@ class ImpactQuestionRouting(unittest.TestCase):
     """Live runs L1 and L2: a plain "what could this break?" never loaded the method. The description routes it."""
 
     def test_description_names_impact_questions(self):
-        front = text("code-review").split("---", 2)[1]
+        front = text("blast-radius").split("---", 2)[1]
+        self.assertNotIn("what could this change break", text("code-review").split("---", 2)[1])
         description = json.loads(re.search(r"\ndescription: (\"[^\n]+\")\n", front)[1])
         self.assertIn("what could this change break?", description)
-        metadata = (ROOT / "skills/code-review/agents/openai.yaml").read_text(encoding="utf-8")
+        metadata = (ROOT / "skills/blast-radius/agents/openai.yaml").read_text(encoding="utf-8")
         self.assertIn("what could this change break", metadata)
 
     def test_an_impact_question_follows_the_method_alone(self):
-        body = flat("code-review")
-        self.assertIn("## Impact questions", text("code-review"))
+        body = flat("blast-radius")
+        self.assertIn("## Impact questions", text("blast-radius"))
         for phrase in ("skips the two axes", "[BLAST-RADIUS.md](BLAST-RADIUS.md)", "no two-axis review", "report only"):
             with self.subTest(phrase=phrase):
                 self.assertIn(phrase, body.split("## Impact questions", 1)[1][:600])
@@ -206,10 +207,10 @@ def assert_mit_licence(case: unittest.TestCase, relative: str, holder: str) -> N
 
 
 class BlastRadiusMethod(unittest.TestCase):
-    """skills/code-review/BLAST-RADIUS.md owns the method (agreement 1, R1)."""
+    """skills/blast-radius/BLAST-RADIUS.md owns the method (agreement 1, R1)."""
 
     def body(self) -> str:
-        return " ".join((ROOT / "skills/code-review/BLAST-RADIUS.md").read_text(encoding="utf-8").split())
+        return " ".join((ROOT / "skills/blast-radius/BLAST-RADIUS.md").read_text(encoding="utf-8").split())
 
     def test_method_parts(self):
         body = self.body()
@@ -234,7 +235,7 @@ class BlastRadiusMethod(unittest.TestCase):
                 self.assertNotIn(word, body)
 
     def test_licence_travels_with_the_text(self):
-        assert_mit_licence(self, "skills/code-review/BLAST-RADIUS.LICENSE", "Lauren Tan")
+        assert_mit_licence(self, "skills/blast-radius/LICENSE", "Lauren Tan")
 
     def test_no_paragraph_repeats_between_the_step_and_the_method(self):
         self.assertEqual([], [n for n in repeat_notes(ROOT) if "BLAST-RADIUS.md" in n])
@@ -279,7 +280,7 @@ class BlastRadiusRouting(unittest.TestCase):
         self.assertIn("BLAST-RADIUS.md", line)
 
     def test_pointers_resolve(self):
-        method = (ROOT / "skills/code-review/BLAST-RADIUS.md").resolve()
+        method = (ROOT / "skills/blast-radius/BLAST-RADIUS.md").resolve()
         for relative in self.POINTED:
             with self.subTest(file=relative):
                 targets = pointer_targets(relative, "BLAST-RADIUS.md")

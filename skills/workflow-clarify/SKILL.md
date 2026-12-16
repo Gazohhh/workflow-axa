@@ -13,7 +13,7 @@ Read shared policies from sibling `../workflow/`: RULES.md, TASK-FOLDER.md and G
 
 ## 1. Trace the journeys
 
-For a new task or a new request on existing work, apply `../workflow/SKILL.md` §3 before tracing: pick the recipe and show its `Recipe:` line, then record it in the checkpoint; reuse a pick already shown for this request.
+For a new task or a new request on existing work, apply `../workflow/SKILL.md` §3 before tracing: pick the playbook and show its `Playbook:` line, then record it in the checkpoint; reuse a pick already shown for this request.
 
 A **journey** is one actor getting one outcome: trigger → steps → what they see. For each actor the request touches, trace in code and record in FINDINGS (J-IDs, E-IDs):
 
@@ -23,7 +23,7 @@ A **journey** is one actor getting one outcome: trigger → steps → what they 
 4. **State and timing**: remembered after closing or across devices; applies now or on the next action.
 5. **Limits**: dependencies, cost, target environments, privacy, stated exclusions.
 6. **Purpose and screen** (UI only): the **purpose statement** (`workflow/TASK-FOLDER.md` Agreement), and for each new element the existing one doing that job for that user, checked with `python -X utf8 -I ../ui-design/scripts/class_rules.py <project-root> <classes>` as `../ui-design/SKILL.md` says. A `[needs context]` rule, or a layout difference shown by `--compare <from-parent> <into-parent>`, means no match: ask DESIGN.md rule 4's question.
-7. **Safety assumptions**: when anything outside the change reads what it touches, the facts its safety rests on, each with the check that could falsify it, found with the planning form of `../code-review/BLAST-RADIUS.md`. Nothing outside reads it: record "none" with the boundary trace.
+7. **Safety assumptions**: when anything outside the change reads what it touches, the facts its safety rests on, each with the check that could falsify it, found with the planning form of `../blast-radius/BLAST-RADIUS.md`. Nothing outside reads it: record "none" with the boundary trace.
 
 Find related documents through the AGENTS.md index and `python -X utf8 -I ../rule-maker/scripts/docs_check.py <project-root> --changed <named or traced files>` (`../rule-maker/DOCS.md`). Read those first; record them and suspected contradictions in FINDINGS (E-IDs).
 
@@ -32,6 +32,8 @@ Done when every journey's owner and callers are traced and related documents fou
 ## 2. Grill
 
 Read `../grilling/SKILL.md` now, before writing any question, and run it on what step 1 found. Done when its stop rules hold.
+
+Sharpen a vague goal by naming who acts, what they can observe and which failure must be handled. Keep the requested scope. If vocabulary itself blocks a decision, offer `/reframe` and wait for an explicit invocation before starting that study.
 
 ## 3. Write the agreement
 

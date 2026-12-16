@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Review a diff on two separate axes, Standards and Spec. Use for a task's changes, a branch, a pull request or uncommitted work. Also use for \"what could this change break?\" about a diff, a symbol or a planned change: the blast-radius method, report only."
+description: "Review a diff on two separate axes, Standards and Spec. Use for a task's changes, a branch, a pull request or uncommitted work."
 ---
 
 Review a diff on two axes, kept separate so one can't mask the other:
@@ -9,10 +9,6 @@ Review a diff on two axes, kept separate so one can't mask the other:
 - **Spec**: does the code faithfully implement the agreed spec?
 
 The workflow means this package's `code-review` (`workflow-axa:code-review`), never a host's same-named command or skill.
-
-## Impact questions
-
-A question such as "what could this change break?" about a diff, a symbol or a planned change, with no review requested, skips the two axes. Follow [BLAST-RADIUS.md](BLAST-RADIUS.md) alone: no two-axis review, report only, no edits and no task records.
 
 ## What counts as a finding
 
@@ -89,7 +85,7 @@ Every brief includes the diff (in a task: the changed and untracked files), any 
 
 ### 4b. Blast radius
 
-Run this step when anything outside the diff reads what changed: an exported symbol, a shared module, a schema or DB column, an API or JSON shape, a wire or file format, a configuration key, a feature flag, saved data, timing or lifecycle, a dependency version, or deleting or replacing a function its callers use, private ones included. Follow [BLAST-RADIUS.md](BLAST-RADIUS.md) on the diff. When the task records list safety assumptions with their checks, prove those, and reopen any assumption that the implementation or new evidence changes or contradicts. Put the result under `## Standards` as its own item, "Blast radius". When nothing outside the diff reads what changed, the item says "none" with the boundary trace that shows it. This step reports only.
+Run this step when anything outside the diff reads what changed: an exported symbol, a shared module, a schema or DB column, an API or JSON shape, a wire or file format, a configuration key, a feature flag, saved data, timing or lifecycle, a dependency version, or deleting or replacing a function its callers use, private ones included. Follow `../blast-radius/SKILL.md` on the diff. When the task records list safety assumptions with their checks, prove those, and reopen any assumption that the implementation or new evidence changes or contradicts. Put the result under `## Standards` as its own item, "Blast radius". When nothing outside the diff reads what changed, the item says "none" with the boundary trace that shows it. This step reports only.
 
 ### 5. Aggregate
 

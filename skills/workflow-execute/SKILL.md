@@ -21,11 +21,20 @@ Read RULES.md, TASK-FOLDER.md, WRITING.md and AUDIT.md from sibling `../workflow
 
 Reconfirm only missing authority, material changes or blockers.
 
-**Todo list.** Copy the recipe's numbered steps (`workflow/flows/<recipe>.md`) and the approved tickets word for word into the host's todo list (TodoWrite or its equivalent); work from it and mark each item done as it finishes.
+**Todo list.** Copy the playbook's numbered steps (`workflow/flows/<playbook>.md`) and the approved tickets word for word into the host's todo list (TodoWrite or its equivalent); work from it and mark each item done as it finishes.
 
 A lightweight edit runs one pass: build, its check, one review (step 6), then the short `workflow-deliver`.
 
 **Briefs.** Every subagent brief starts with "The bar in this brief is the whole bar: add no check, gate or review round above it.", then gives what its step lists, pointing to files rather than copying them. A worker gets the ticket, acceptance, seams, allowed files, rules, FINDINGS documents, UI authority, output folder and starting `git status`. Temp files get unique names, such as the ticket ID in the name. A builder quotes the runner's verbatim summary line for every test count (for unittest, `Ran N tests … OK`) and gives a file:line for every claim about existing behaviour. Subagents return evidence; you write the records.
+
+## Swarm execution
+
+Schedule independent tickets automatically only when the approved offer displays a worker cap and delegates their files. No cap means no automatic launch, even on an older offer with delegated files. A claim reserves resources. It grants no permissions. Recheck the transcript before dispatch, on resume and before integration. Keep a single short edit local. When isolation, tools, evidence or authority are missing, use the authorized serial route or record the blocker.
+
+1. For each eligible labelled TODO ticket, use `Depends on: none` or comma-separated ticket IDs, and one line such as `Swarm: {"files":["src/a.py"],"inputs":["schema.json"],"resources":["port:8000","db:local"],"checks":["unit tests"]}`. Include exact generated outputs, locks and snapshots in files. List all read dependencies as inputs and use consistent resource names for shared services, accounts, CPU-heavy jobs and contracts. Keep globs, unknown conflicts and work spanning separate workspaces serial. Only the coordinator writes shared records.
+2. From the project root run `python -X utf8 -I <workflow>/scripts/swarm.py <task-folder> <offer-id> ready`, then replace `ready` with `claim`. For both and for acceptance, append e.g. `--verified T1 T2` only for prerequisites whose V-IDs still cover the current inputs. Claim rechecks available slots under a workspace lock. Use only its returned attempts, at most two and within the approved cap. If none are available, reconcile existing work before deciding what can run locally.
+3. Give each worker its claim, brief, checks and a separate authorized scratch destination named by attempt. Workers return a patch and PASS, ISSUES or BLOCKED with evidence and the attempt ID. They never integrate, run protected operations or delegate again. Do not edit the reserved files or ticket body while work runs. A claimed slot and its resources stay reserved through integration.
+4. Inspect the returned patch, exact paths, scope and evidence. For PASS, run the same command with `accept <attempt>` immediately before integrating. Reject unknown, stale, expired or duplicate results. Acceptance checks the reservation only. Recheck the combined changes, including failures caused by interaction between individually passing tickets, before marking tickets verified. Record results and then `release <attempt>`. A failed, cancelled or lost worker never earns a pass. Confirm it has stopped before releasing. If unsure, retain the claim. A one-hour expiry prevents acceptance but cannot free a live writer.
 
 ## The loop
 

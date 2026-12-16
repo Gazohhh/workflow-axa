@@ -2,7 +2,8 @@
 
 An offer is what the agent proposes to change, under an id that never changes. Its **canonical fields** authorise:
 behaviour, paths, operations, delegable paths and operations (what a child may receive), exclusions, conditions,
-required checks, and, for a child, its parent offer and the parent's approval provenance; `lightweight: true` (stored
+required checks, optional requirements by stable R-id and worker_cap (1 or 2), and, for a child, its parent
+offer and the parent's approval provenance; `lightweight: true` (stored
 only when true, so older hashes stay valid) makes it the short two-answer offer. Changing any canonical field
 means a new offer that supersedes the old one; the display text can change freely.
 
@@ -38,6 +39,8 @@ import unicodedata
 
 LISTS = ("paths", "operations", "delegable_paths", "delegable_operations", "exclusions", "conditions", "checks")
 CANONICAL = ("behaviour",) + LISTS + ("parent", "parent_provenance")
+BATCH_FIELDS = ("requirements", "worker_cap")
+REQUIREMENT_ID = re.compile(r"R[1-9][0-9]*(?:\.[1-9][0-9]*)*")
 STATES = ("draft", "approved", "superseded", "revoked")
 # C-OFFER-1 names the stored `draft` state "pending": a draft is pending once the hook sees a verified presentation,
 # which is never stored. Only these documented names may differ from STATES.
@@ -98,12 +101,29 @@ def record_code_first(text: str) -> str | None:
     return found.group(1) if found else None
 
 
+def worker_cap(canonical: dict) -> int:
+    """Zero means no automatic dispatch. A cap never grants work outside the explicit delegation."""
+    cap = canonical.get("worker_cap")
+    if (type(cap) is not int or cap not in (1, 2) or canonical.get("lightweight")
+            or canonical.get("parent") is not None or canonical.get("parent_provenance") is not None):
+        return 0
+    delegated = canonical.get("delegable_paths", [])
+    operations = canonical.get("delegable_operations", [])
+    if not (delegated or operations):
+        return 0
+    if any(not any(_covers(scope, path) for scope in canonical.get("paths", [])) for path in delegated):
+        return 0
+    if any(op not in canonical.get("operations", []) for op in operations):
+        return 0
+    return cap
+
+
 def canonical_fields(data: dict) -> dict:
     """The canonical part of an input, validated: behaviour is text, the lists are lists of text, paths are
     root-relative (a folder ends with `/`, `*` and `**` are globs)."""
     if not isinstance(data, dict):
         raise OfferError("an offer is a JSON object")
-    unknown = set(data) - set(CANONICAL) - {"display", "lightweight"}
+    unknown = set(data) - set(CANONICAL + BATCH_FIELDS) - {"display", "lightweight"}
     if unknown:
         raise OfferError(f"unknown offer fields: {', '.join(sorted(unknown))}")
     behaviour = data.get("behaviour")
@@ -132,6 +152,18 @@ def canonical_fields(data: dict) -> dict:
         raise OfferError("lightweight must be true or false")
     if lightweight:
         out["lightweight"] = True
+    if "requirements" in data:
+        items = data["requirements"]
+        if not isinstance(items, dict) or not items or not all(
+            isinstance(key, str) and REQUIREMENT_ID.fullmatch(key) and isinstance(value, str) and value.strip()
+            for key, value in items.items()
+        ):
+            raise OfferError("requirements must map distinct IDs such as R1 and R2.1 to nonempty text")
+        out["requirements"] = {key: items[key] for key in sorted(items)}
+    if "worker_cap" in data:
+        out["worker_cap"] = data["worker_cap"]
+        if not worker_cap(out):
+            raise OfferError("worker_cap requires 1 or 2 on a non-lightweight root offer with bounded delegation")
     return out
 
 
@@ -195,9 +227,18 @@ def checked_record(offer, offer_id: int) -> dict:
     return offer
 
 
+def _unique_fields(pairs: list[tuple[str, object]]) -> dict:
+    fields = {}
+    for key, value in pairs:
+        if key in fields:
+            raise OfferError(f"duplicate JSON field {key!r}")
+        fields[key] = value
+    return fields
+
+
 def load(folder: pathlib.Path, offer_id: int) -> dict:
     try:
-        offer = json.loads(offer_path(folder, offer_id).read_text(encoding="utf-8"))
+        offer = json.loads(offer_path(folder, offer_id).read_text(encoding="utf-8"), object_pairs_hook=_unique_fields)
     except FileNotFoundError:
         raise OfferError(f"offer #{offer_id} does not exist in {folder}") from None
     except ValueError as exc:
@@ -205,6 +246,10 @@ def load(folder: pathlib.Path, offer_id: int) -> dict:
     offer = checked_record(offer, offer_id)
     if offer_hash(offer.get("canonical", {})) != offer.get("hash"):
         raise OfferError(f"offer #{offer_id} was edited by hand: its canonical fields no longer match its hash")
+    c = offer["canonical"]
+    if any(key in c for key in BATCH_FIELDS):
+        if offer.get("presentation_format") not in (5, 6) or canonical_fields(c) != c:
+            raise OfferError(f"offer #{offer_id} has invalid batch fields or an incompatible presentation")
     return offer
 
 
@@ -295,6 +340,7 @@ def extend(folder: pathlib.Path, old_id: int, additions: dict, notes: list[str] 
         old = load(folder, old_id)
         c = old["canonical"]
         data = {"behaviour": f"{c['behaviour']} Added: {behaviour.strip()}",
+                **{key: c[key] for key in BATCH_FIELDS if key in c},
                 **({"lightweight": True} if c.get("lightweight") else {})}
         for key in LISTS:
             added = additions.get(key, [])
@@ -306,6 +352,11 @@ def extend(folder: pathlib.Path, old_id: int, additions: dict, notes: list[str] 
         if all(data[key] == c[key] for key in LISTS):
             raise OfferError(f"the additions add nothing to offer #{old_id}: every entry is already in it")
         return _revise(folder, old, data, [] if notes is None else notes)
+
+
+def _unmatched_requirements(before: dict, after: dict) -> bool:
+    previous, current = before.get("requirements", {}), after.get("requirements", {})
+    return bool(previous or current) and previous.keys().isdisjoint(current)
 
 
 def _revise(folder: pathlib.Path, old: dict, data: dict, notes: list[str]) -> dict:
@@ -320,6 +371,8 @@ def _revise(folder: pathlib.Path, old: dict, data: dict, notes: list[str]) -> di
     if offer_hash(canonical) == old["hash"]:
         raise OfferError(f"the canonical fields are unchanged; offer #{old_id} still stands (edit display text only)")
     compact = parent_id is None and old["state"] == "approved" and old.get("decision")
+    if _unmatched_requirements(old["canonical"], canonical):
+        compact = False
     offer = new_offer(folder, canonical, str(data.get("display", "")), supersedes=old_id,
                       presentation_format=6 if compact else 5)
     transition(old, "supersede", superseded_by=offer["id"])
@@ -365,6 +418,10 @@ def subset_problem(parent: dict, child: dict) -> str | None:
     """C-OFFER-6: why the child's paths and operations are not inside what the parent lists as delegable, or why
     the child would pass on more than it received itself."""
     canon = parent["canonical"]
+    if "worker_cap" in child:
+        return "a child may not allocate a worker cap"
+    if any(canon.get("requirements", {}).get(k) != v for k, v in child.get("requirements", {}).items()):
+        return "the child's requirements must come from the parent unchanged"
     paths = [p for p in child["paths"] if not any(_covers(s, p) for s in canon["delegable_paths"])]
     if paths:
         return f"paths outside the parent's delegable paths: {', '.join(paths)}"
@@ -513,6 +570,8 @@ def revision_base(offer: dict, folder: pathlib.Path | None) -> dict | None:
             c = item["canonical"]
             if c.get("parent") is not None or c.get("parent_provenance") is not None or canonical_fields(c) != c:
                 return None
+        if _unmatched_requirements(base["canonical"], offer["canonical"]):
+            return None
         return base
     except (OfferError, OSError):
         return None
@@ -547,9 +606,16 @@ def presentation(offer: dict, folder: pathlib.Path | None = None, question: bool
         lines += [f"Everything else stays as agreed. Full scope: {_code(path)}",
                   "", _code(f"Base {base['hash']} · decision {offer_hash(base['decision'])}"), ""]
     else:
+        if fmt == 6 and any(key in c for key in BATCH_FIELDS):
+            lines += ["The previous decision could not be verified. Review the full scope below.", ""]
         if fmt == 5 and offer.get("supersedes") is not None and folder is not None:
             lines += section(f"Changed since offer #{offer['supersedes']}", changes(offer, folder, prose), False)
         lines += section("What will change", [prose(c["behaviour"])])
+        if "requirements" in c:
+            lines += section("Requirements", [f"{key}: {prose(c['requirements'][key])}"
+                                             for key in sorted(c["requirements"])])
+        if "worker_cap" in c:
+            lines += [f"- Worker cap: {c['worker_cap']}", ""]
         lines += section("Files allowed to change", [_code(p) for p in c["paths"]])
         lines += section("Protected actions", [_code(o) for o in c["operations"]], not light)
         if c["delegable_paths"]:
@@ -587,6 +653,20 @@ def changes(offer: dict, folder: pathlib.Path, prose) -> list[str]:
 
 def differences(before: dict, now: dict, prose, compact: bool) -> list[str]:
     out = []
+    previous, current = before.get("requirements", {}), now.get("requirements", {})
+    if _unmatched_requirements(before, now):
+        out.append("No shared requirement IDs. Review the full scope below.")
+    for key in sorted(previous.keys() | current.keys()):
+        if key not in current:
+            out.append(f"{key} removed: {prose(previous[key])}")
+        elif key not in previous:
+            out.append(f"{key} added" + (f": {prose(current[key])}" if compact else ""))
+        elif previous[key] != current[key]:
+            out.append(f"{key} before: {prose(previous[key])}")
+            if compact:
+                out.append(f"{key} after: {prose(current[key])}")
+    if before.get("worker_cap") != now.get("worker_cap"):
+        out.append(f"Worker cap: {before.get('worker_cap', 'off')} → {now.get('worker_cap', 'off')}")
     if before["behaviour"] != now["behaviour"]:
         prefix = before["behaviour"] + " Added: "
         if not compact:
@@ -662,7 +742,7 @@ def revoke(folder: pathlib.Path, offer_id: int) -> dict:
 def read_input(source: str) -> dict:
     raw = sys.stdin.buffer.read() if source == "-" else pathlib.Path(source).read_bytes()
     try:
-        return json.loads(raw.decode("utf-8-sig"))
+        return json.loads(raw.decode("utf-8-sig"), object_pairs_hook=_unique_fields)
     except (UnicodeError, ValueError) as exc:
         raise OfferError(f"the offer input is not JSON ({exc})") from None
 

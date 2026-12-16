@@ -18,7 +18,7 @@ EXPECTED_SKILLS = (
     "code-review", "writing-for-agents", "codebase-design", "domain-modeling",
     "interrogate", "no-comments", "wait-what",  # T23
     "spar",
-    "verify-app", "reproduce-bug",
+    "verify-app", "reproduce-bug", "reframe", "formal-verify", "blast-radius", "retro",
 )
 # (event, hook script) pairs hooks/hooks.json registers.
 EXPECTED_HOOKS = {
@@ -26,10 +26,10 @@ EXPECTED_HOOKS = {
     ("UserPromptSubmit", "phase_gate.py"),  # T20: plain_reply, phase_reads, truncated_read removed
 }
 # Each formerly copied skill keeps its LICENSE: the licence requires the notice to travel with the text (AGENTS.md).
-# T22: implement-spec and retro are archived (not shipped); simple-english's licence ships as
+# T22: implement-spec is archived (not shipped); simple-english's licence ships as
 # skills/workflow/SIMPLE-ENGLISH.LICENSE (KEY_FILES). test_owned_skills checks the archive copies.
 LICENSED = ("grilling", "tdd", "code-review", "writing-for-agents", "codebase-design", "domain-modeling",
-            "verify-app", "reproduce-bug")
+            "verify-app", "reproduce-bug", "retro", "reframe", "formal-verify", "blast-radius")
 RENDERER = (
     "skills/codebase-map/scripts/render_report.py", "skills/codebase-map/scripts/task_report.py",
     "skills/codebase-map/scripts/screen_flow.py", "skills/codebase-map/assets/report.css",
@@ -54,7 +54,7 @@ KEY_FILES = (
     "skills/rule-maker/rules/DESIGN.md", "skills/rule-maker/rules/version.json",
     "tools/digest_sessions.py", "skills/workflow/SIMPLE-ENGLISH.md", "skills/workflow/SIMPLE-ENGLISH.LICENSE", "skills/rule-maker/scripts/required_reads.py", "skills/workflow/flows/INDEX.md", "skills/workflow/FALLBACKS.md", "skills/workflow/scripts/settings.py", "skills/workflow/scripts/offers.py", "hooks/approval.py", "hooks/read_evidence.py", "skills/workflow-deliver/scripts/completion_check.py", "skills/workflow/scripts/legacy_inventory.py", "skills/workflow/flows/TEMPLATE.md",
     "hooks/lib/__init__.py", "hooks/lib/types.py", "hooks/lib/commands.py", "hooks/lib/paths.py", "hooks/lib/state.py", "hooks/lib/shell.py", "hooks/lib/transcript.py", "hooks/lib/session.py", "hooks/lib/checks.py",
-    "skills/code-review/BLAST-RADIUS.md", "skills/code-review/BLAST-RADIUS.LICENSE", "skills/workflow/UNSLOP.LICENSE",
+    "skills/blast-radius/BLAST-RADIUS.md", "skills/blast-radius/LICENSE", "skills/workflow/UNSLOP.LICENSE",
 )
 
 

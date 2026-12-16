@@ -67,7 +67,7 @@ class FlowIndexTests(unittest.TestCase):
         root = self.candidate()
         path = root / "skills/workflow/flows/bug.md"
         text = path.read_text(encoding="utf-8")
-        path.write_text(text.replace("uses: [tdd, code-review, grilling]", "uses: [tdd, diagnosing-bugs]"), encoding="utf-8")
+        path.write_text(text.replace("uses: [blast-radius, tdd, code-review, grilling]", "uses: [tdd, diagnosing-bugs]"), encoding="utf-8")
         self.assertTrue(any("'diagnosing-bugs'" in e for e in self.errors(root)))
         path.write_text(text.replace("approval-exceptions: none", "approval-exceptions: none\nsignals: wrong result"),
                         encoding="utf-8")
@@ -110,30 +110,30 @@ class FallbackAndRouterTests(unittest.TestCase):
                     self.assertIn(fallback, self.named())
 
     def test_only_the_ui_recipe_loads_ui_design(self):
-        """No backend case loads UI files: ui-design comes only from the ui recipe or the UI modifier."""
+        """No backend case loads UI files: ui-design comes only from the ui playbook or the UI modifier."""
         for name in RECIPES:
             head = (FLOWS / f"{name}.md").read_text(encoding="utf-8").split("\n---\n", 1)[0]
             with self.subTest(recipe=name):
                 self.assertEqual("ui-design" in head, name == "ui")
-        self.assertIn("Load `ui-design` only for the ui recipe or the UI modifier", self.router)
+        self.assertIn("Load `ui-design` only for the ui playbook or the UI modifier", self.router)
 
     def test_the_router_asks_one_question_only_when_not_sure(self):
         self.assertIn("*Fix something broken · Add or change a feature · Start a new project · Only investigate*",
                       self.router)
         self.assertIn("Ask at most once for the task, and once more for each later revision that changes, or may "
                       "change, the kind of work.", self.router)
-        self.assertIn("`Recipe: <name> (<plain meaning>) — <reason tied to this request>. Say so if you meant "
+        self.assertIn("`Playbook: <name> (<plain meaning>) — <reason tied to this request>. Say so if you meant "
                       "something else.`", self.router)
         clarify = (ROOT / "skills/workflow-clarify/SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("apply `../workflow/SKILL.md` §3 before tracing: pick the recipe and show its `Recipe:` line", clarify)
+        self.assertIn("apply `../workflow/SKILL.md` §3 before tracing: pick the playbook and show its `Playbook:` line", clarify)
         resume = (ROOT / "skills/resume/SKILL.md").read_text(encoding="utf-8")
-        self.assertIn("Reconcile and show the task's recipe as `../workflow/SKILL.md` §3 says", resume)
+        self.assertIn("Reconcile and show the task's playbook as `../workflow/SKILL.md` §3 says", resume)
         self.assertIn("repeat it at the top of that turn's final message or first question round", self.router)
         self.assertIn("until it is answered, only read-only work continues", self.router)
         self.assertIn("its presentation ends the reply and its question is the state line: put nothing after it",
                       self.router)
         folder = (ROOT / "skills/workflow/TASK-FOLDER.md").read_text(encoding="utf-8")
-        self.assertIn("- Recipe: <name; modifiers or none>", folder)
+        self.assertIn("- Playbook: <name; modifiers or none>", folder)
         self.assertIn("with no task folder yet, record both once the folder exists", folder)
         self.assertIn("Never ask small versus complex bug", self.router)
         self.assertIn("[flows/INDEX.md](flows/INDEX.md)", self.router)
@@ -166,14 +166,14 @@ class FlowPromptTests(unittest.TestCase):
 
     def test_each_recipe_names_the_blast_radius_method_where_its_steps_meet_it(self):
         """Agreement 1 R5: every recipe except new-project points to the method, by a path that resolves."""
-        method = (ROOT / "skills/code-review/BLAST-RADIUS.md").resolve()
+        method = (ROOT / "skills/blast-radius/BLAST-RADIUS.md").resolve()
         steps = {"bug": ("Review",), "feature": ("Trace the journeys and callers", "Check the integration"),
                  "ui": ("other screens", "at least one of them"), "refactor": ("Map the contract", "Prove equivalence"),
                  "migration": ("Inventory consumers", "Prepare"), "performance": ("must not change", "cache"),
                  "architecture": ("Where grep stops", "no proof"), "docs-tests": ("Check the real contract", "Validate")}
         for name in RECIPES:
             text = (FLOWS / f"{name}.md").read_text(encoding="utf-8")
-            found = re.findall(r"`((?:\.\./)+code-review/BLAST-RADIUS\.md)`", text)
+            found = re.findall(r"`((?:\.\./)+blast-radius/BLAST-RADIUS\.md)`", text)
             with self.subTest(recipe=name):
                 if name == "new-project":
                     self.assertEqual([], found)
@@ -220,7 +220,7 @@ class FlowPromptTests(unittest.TestCase):
 
     def test_the_index_rows_match_the_labels(self):
         rows = re.findall(r"^\| ([\w-]+) \|", (FLOWS / "INDEX.md").read_text(encoding="utf-8"), re.M)
-        self.assertEqual(sorted(r for r in rows if r != "Recipe"), sorted(RECIPES))
+        self.assertEqual(sorted(r for r in rows if r != "Playbook"), sorted(RECIPES))
 
 
 class ExecutionTests(unittest.TestCase):
@@ -229,7 +229,7 @@ class ExecutionTests(unittest.TestCase):
     execute = (ROOT / "skills/workflow-execute/SKILL.md").read_text(encoding="utf-8")
 
     def test_execute_copies_the_recipe_and_tickets_into_the_todo_list(self):
-        self.assertIn("Copy the recipe's numbered steps (`workflow/flows/<recipe>.md`) and the approved tickets word "
+        self.assertIn("Copy the playbook's numbered steps (`workflow/flows/<playbook>.md`) and the approved tickets word "
                       "for word into the host's todo list", self.execute)
         self.assertIn("work from it and mark each item done as it finishes", self.execute)
 

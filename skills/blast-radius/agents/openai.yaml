@@ -1,0 +1,3 @@
+interface:
+  display_name: "Blast Radius"
+  short_description: "Investigate \"what could this change break?\" for a symbol, proposed change or diff."

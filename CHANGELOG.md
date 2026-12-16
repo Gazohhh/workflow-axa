@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.20.0 — Workflow evolution (2026-12-16)
+
+- Add Blast Radius, Retro, Reframe and Formal Verify. Scope approval revisions by requirement and coordinate up to two explicitly authorized workers. Read legacy checkpoints and offers.
+
 ## 2.19.0 — Automatic rule maintenance (2026-12-12)
 
 - Review changed project instructions and newer shared guidance at workflow startup. Group relevant changes into one proposal.

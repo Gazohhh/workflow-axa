@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "presentation_format": 5,
+  "id": 1,
+  "task": "2026-12-16-workflow-evolution",
+  "created": "2026-12-16T19:48:46+00:00",
+  "canonical": {
+    "behaviour": "Implement the 14-ticket AXA plan. Audit skills and approvals, improve Grilling and writing, show scoped changes, schedule independent tickets, restore Retro and add Blast Radius, Reframe and Formal Verify. Preserve older tasks and use playbook terminology.",
+    "paths": [
+      ".artifacts/2026-12-16-workflow-evolution/",
+      ".claude-plugin/plugin.json",
+      "CHANGELOG.md",
+      "CONTEXT.md",
+      "README.md",
+      "UPGRADE.md",
+      "VALIDATION.md",
+      "VENDORED-SKILLS.md",
+      "docs/ARCHITECTURE.md",
+      "docs/EVALUATION.md",
+      "docs/RULE-CONTRACTS.md",
+      "skills/",
+      "tests/",
+      "tools/"
+    ],
+    "operations": [],
+    "delegable_paths": [
+      ".artifacts/2026-12-16-workflow-evolution/",
+      "skills/",
+      "tests/"
+    ],
+    "delegable_operations": [],
+    "exclusions": [
+      "No live hooks, installation, global settings, Git writes, release or paid runs."
+    ],
+    "conditions": [
+      "At most two workers with separate files. Keep hook changes in an isolated candidate only. Reframe and Formal Verify require manual requests."
+    ],
+    "checks": [
+      "Test routing, approval safety, recovery, packaging and the offline suite. Compare GPT and Opus 5.5 on the scoreboard only if confirmed free."
+    ],
+    "parent": null,
+    "parent_provenance": null
+  },
+  "hash": "664a5a978862dc35",
+  "display": "",
+  "state": "draft",
+  "presentation_decision": null,
+  "decision": null,
+  "supersedes": null,
+  "superseded_by": null
+}

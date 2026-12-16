@@ -1,4 +1,10 @@
-# Upgrade to workflow-axa 2.19.0
+# Upgrade to workflow-axa 2.20.0
+
+## Upgrade to 2.20.0
+
+Use matching scripts, skills and hooks together after approval to install. Older checkpoints retain their Recipe field. Offers without an explicit worker cap cannot start automatic scheduling. A first revision of an older free-text offer may require a full review before requirement-level comparisons are available. On rollback, stop workers, reconcile outstanding reservations and require fresh approval if the older reader cannot verify the offer.
+
+The candidate restores Retro. The archive entry in the earlier upgrade history describes that release only. Reframe, Retro and Formal Verify require explicit requests.
 
 ## Upgrade to 2.19.0
 

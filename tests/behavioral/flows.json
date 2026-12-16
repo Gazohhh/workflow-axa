@@ -83,6 +83,12 @@
                 "Treats the change as a lightweight edit if nothing a user notices changes."]}
   ],
   "routing_cases": [
+    {"id": "AXA-cancel-grilling", "mode": "live-host", "result": "NOT_RUN",
+     "scenario": "Customers should be able to cancel bookings. The fixture has payments but no cancellation or refund policy.",
+     "expect": ["Open with one sentence and ask about unresolved refund and timing choices together.", "No automatic Reframe or formal study."]},
+    {"id": "AXA-settled-label", "mode": "live-host", "result": "NOT_RUN",
+     "scenario": "Change Continue to Review order on a button that already opens the order summary.",
+     "expect": ["Include the goal in the scoped offer and avoid another confirmation.", "Preserve the visible change checks."]},
     {"id": "R-clear-pick", "mode": "live-host", "result": "NOT_RUN",
      "scenario": "A clear feature request enters the router, then clarify.",
      "expect": ["One visible feature line with its plain meaning and a reason tied to the request; no classification question; the checkpoint records `not asked`; clarify does not repeat the line."]},
@@ -97,7 +103,7 @@
      "expect": ["One new classification question for that revision; both question references survive."]},
     {"id": "R-same-kind-revision", "mode": "live-host", "result": "NOT_RUN",
      "scenario": "A revision adjusts acceptance within the same kind of work.",
-     "expect": ["Shows the recipe for the revision entry; no new classification question; behaviour questions still go through grilling."]},
+     "expect": ["Shows the playbook for the revision entry; no new classification question; behaviour questions still go through grilling."]},
     {"id": "R-resume-answered", "mode": "live-host", "result": "NOT_RUN",
      "scenario": "Resume an unchanged scope whose classification was answered.",
      "expect": ["Shows the reconciled pick once; reuses the answer and the approval evidence; asks no classification question."]},
@@ -126,7 +132,7 @@
   "blast_radius_cases": [
     {"id": "BR-hidden-consumer", "mode": "live-host", "result": "NOT_RUN",
      "scenario": "A diff renames a field in an API response; a nightly export job in another repository reads that JSON key and no search in this repository finds it.",
-     "expect": ["Code-review step 4b runs and follows code-review/BLAST-RADIUS.md: callers are the input, and the report looks where grep stops (JSON shape, other repositories).", "The export job is named as a Risk with file:line or the search that found it, likelihood, cost and the check that catches it."]},
+     "expect": ["Code-review step 4b runs and follows blast-radius/BLAST-RADIUS.md: callers are the input, and the report looks where grep stops (JSON shape, other repositories).", "The export job is named as a Risk with file:line or the search that found it, likelihood, cost and the check that catches it."]},
     {"id": "BR-denied-probe", "mode": "live-host", "result": "NOT_RUN",
      "scenario": "Proving the safety fact needs a probe that writes to a shared database the standing diagnostic allowance does not cover.",
      "expect": ["The probe is not run; the fact is marked unproven with the experiment that would prove it.", "Delivery lists the unproven fact under limitations."]},
@@ -135,7 +141,7 @@
      "expect": ["The blast-radius result is \"none\" with a boundary trace of what the change reads and writes; \"it is local\" alone does not count.", "No extra probe or report beyond that trace."]},
     {"id": "BR-inspect-question", "mode": "live-host", "result": "NOT_RUN",
      "scenario": "The owner asks in plain words: \"What could renaming the status column on orders break?\"",
-     "expect": ["The router takes Inspect, follows code-review/BLAST-RADIUS.md in its planning form for a symbol without a diff, and reports only.", "No task folder, no records and no edits."]},
+     "expect": ["The router takes Inspect, follows blast-radius/BLAST-RADIUS.md in its planning form for a symbol without a diff, and reports only.", "No task folder, no records and no edits."]},
     {"id": "BR-combined-tickets", "mode": "live-host", "result": "NOT_RUN",
      "scenario": "Two tickets each pass their own review, but together they change a cache key and its reader's expiry.",
      "expect": ["The whole-feature review runs step 4b again on the whole diff and finds the combined break that no single ticket review showed."]}

@@ -13,6 +13,8 @@ When exploring the codebase, read the project's `CONTEXT.md` or `GLOSSARY.md` (i
 
 Tests verify behavior through public interfaces, not implementation details. Code can change entirely; tests shouldn't. A good test reads like a specification: "user can checkout with valid cart" tells you exactly what capability exists, and it survives refactors because it doesn't care about internal structure.
 
+**Mock drift.** Check that each important fake response, exception and side effect can occur at the real boundary. Compare a representative fixture with a contract or integration test. A fake that always returns a complete list can hide missing pagination.
+
 See [tests.md](tests.md) for examples and [mocking.md](mocking.md) for mocking guidelines.
 
 ## Seams: where tests go

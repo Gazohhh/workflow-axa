@@ -11,11 +11,11 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 FORMERLY_COPIED = ("grilling", "tdd", "code-review", "writing-for-agents", "codebase-design",
-                   "domain-modeling")
-# T22 (2.9.0): implement-spec and retro are archived with their licences; simple-english is reference text
+                   "domain-modeling", "retro", "reframe", "formal-verify", "blast-radius")
+# T22 (2.9.0): implement-spec is archived with their licences; simple-english is reference text
 # inside the workflow skill, with its licence beside it.
-ARCHIVED = ("implement-spec", "retro", "simple-english")
-USER_ONLY: set[str] = set()
+ARCHIVED = ("implement-spec", "simple-english")
+USER_ONLY = {"retro", "reframe", "formal-verify"}
 # The owner asked (2026-11-12) for no reference to where these skills came from anywhere under skills/.
 # LICENSE files are exempt: the MIT licence requires its copyright notice to stay with the copied text.
 SOURCE_MENTIONS = re.compile(
@@ -29,6 +29,18 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".txt", ".html", ".css", ".js", ".yaml",
 
 
 class OwnedSkillTests(unittest.TestCase):
+    def test_manual_specialists_and_generated_checks_require_an_owner_request(self):
+        for name in ("reframe", "retro", "formal-verify"):
+            directory = ROOT / "skills" / name
+            self.assertIn("disable-model-invocation: true", (directory / "SKILL.md").read_text(encoding="utf-8"))
+            self.assertIn("allow_implicit_invocation: false",
+                          (directory / "agents/openai.yaml").read_text(encoding="utf-8"))
+        creation = (ROOT / "skills/formal-verify/CREATE.md").read_text(encoding="utf-8")
+        self.assertIn("disable-model-invocation: true", creation)
+        self.assertIn("policy.allow_implicit_invocation: false", creation)
+        self.assertNotIn("on every relevant change", creation)
+        self.assertIn("when the owner requests a check", creation)
+
     def test_each_formerly_copied_skill_is_registered_and_keeps_its_licence(self):
         plugin = json.loads((ROOT / ".claude-plugin/plugin.json").read_text(encoding="utf-8"))
         for name in FORMERLY_COPIED:
@@ -81,11 +93,11 @@ class OwnedSkillTests(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "tools"))
         from validate import licence_files, licensed_skills
         files = licence_files(ROOT)
-        for path in ("skills/code-review/BLAST-RADIUS.LICENSE", "skills/workflow/UNSLOP.LICENSE"):
+        for path in ("skills/blast-radius/LICENSE", "skills/workflow/UNSLOP.LICENSE"):
             with self.subTest(path=path):
                 self.assertIn(path, files)
                 self.assertTrue((ROOT / path).is_file())
-        self.assertEqual(["code-review", "codebase-design", "domain-modeling", "grilling", "implement-spec", "reproduce-bug",
+        self.assertEqual(["blast-radius", "code-review", "codebase-design", "domain-modeling", "formal-verify", "grilling", "implement-spec", "reframe", "reproduce-bug",
                           "retro", "simple-english", "tdd", "verify-app", "writing-for-agents"], licensed_skills(ROOT))
 
     def test_no_file_under_skills_names_where_a_skill_came_from(self):

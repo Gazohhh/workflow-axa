@@ -1220,6 +1220,9 @@ def problem_for(event: dict) -> str | None:
 # Read-only skills (their SKILL.md promises no edits) and what each may still write: task records and output
 # (docs/plans/, .artifacts/; for spar also docs/spar/<topic>/SPAR.md, which is_record covers) or nothing at all.
 READ_ONLY_SKILLS = {
+    "blast-radius": (False, "reports impact only (skills/blast-radius/SKILL.md)"),
+    "reframe": (False, "researches terminology only (skills/reframe/SKILL.md)"),
+    "retro": (True, "reviews selected sessions only (skills/retro/SKILL.md)"),
     "wait-what": (False, "only re-explains the last message: no new work, no edits and no records "
                          "(skills/wait-what/SKILL.md). It ends with the owner's next message"),
     "plan-review": (True, "reviews the plan in chat and changes nothing (skills/plan-review/SKILL.md); task records "
@@ -1260,7 +1263,7 @@ def read_only_problem(event: dict[str, Any], targets: list[Target], project: pat
     elif found.get("inspect"):
         records_ok, name = True, ("this session's route is Inspect (`Route: Inspect`), which is read-only (skills/"
                                   "workflow/SKILL.md §2); task records stay writable. When the owner asks for a change, "
-                                  "route it again with a `Recipe:` line first")
+                                  "route it again with a `Playbook:` line first")
     else:
         return None
     blocked = next((label for label, record in writes if not (records_ok and record)), None)

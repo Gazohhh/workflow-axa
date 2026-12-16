@@ -1,13 +1,13 @@
 ---
-name: <recipe-name, the file name without .md>
-uses: [<registered skills this recipe calls, e.g. tdd, code-review>]
-fallbacks: [<named fallbacks this recipe expects, e.g. Direct check>]
-approval-exceptions: <none, or the one approval this recipe adds to the common process>
+name: <playbook-name, the file name without .md>
+uses: [<registered skills this playbook calls, e.g. tdd, code-review>]
+fallbacks: [<named fallbacks this playbook expects, e.g. Direct check>]
+approval-exceptions: <none, or the one approval this playbook adds to the common process>
 ---
 
-# <Recipe name>
+# <Playbook name>
 
-<One sentence: what this kind of job is and what the recipe protects.>
+<One sentence: what this kind of job is and what the playbook protects.>
 
 1. **<Imperative verb and object>** <what to read or establish, and which skill does it.>
 2. **<Next imperative step>** <one or two short lines; execute copies each step into the todo list word for word, and shared steps stay in the phase skills.>

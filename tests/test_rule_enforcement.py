@@ -49,7 +49,7 @@ class ReadOnlySkills(ApprovalHookCase):
         self.allowed(self.approved())
 
     def test_plan_review_interrogate_and_spar_refuse_project_writes_until_another_skill_starts(self):
-        for name in ("plan-review", "interrogate", "spar"):
+        for name in ("plan-review", "interrogate", "spar", "retro", "reframe", "blast-radius"):
             for start in ("typed", "skill"):
                 with self.subTest(skill=name, start=start):
                     rows = self.approved()
@@ -63,8 +63,15 @@ class ReadOnlySkills(ApprovalHookCase):
                     skill_call(rows, "workflow-axa:workflow-execute")
                     self.allowed(rows)
 
+    def test_impact_and_terminology_are_strictly_read_only(self):
+        for name in ("blast-radius", "reframe"):
+            rows = self.approved()
+            rows.owner(f"/{name}")
+            self.denied(rows, "active skill is " + name, tool="Write",
+                        data=write_to(self.folder / "reviews" / "notes.md"))
+
     def test_their_task_records_stay_writable(self):
-        for name in ("plan-review", "interrogate", "spar"):
+        for name in ("plan-review", "interrogate", "spar", "retro"):
             with self.subTest(skill=name):
                 rows = self.approved()
                 rows.owner(f"/{name}")
@@ -111,6 +118,10 @@ class InspectRoute(ApprovalHookCase):
         rows.say("Route: Inspect — you asked why VAT differs. Say so if you meant something else.")
         self.denied(rows, "route is Inspect")
         self.allowed(rows, tool="Write", data=write_to(self.folder / "reviews" / "notes.md"))
+        rows.say("Playbook: bug fix (repair behaviour) — the owner asked for the fix. Say so if you meant something else.")
+        self.allowed(rows)
+        rows.say("Route: Inspect — a follow-up question.")
+        self.denied(rows, "route is Inspect")
         rows.say("Recipe: bug fix (repair behaviour) — the owner asked for the fix. Say so if you meant something else.")
         self.allowed(rows)
         rows.say("Route: Inspect — a follow-up question.")

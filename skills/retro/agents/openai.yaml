@@ -1,0 +1,5 @@
+interface:
+  display_name: "Retro"
+  short_description: "Review explicitly selected coding sessions for recurring friction and evidence-backed improvements."
+policy:
+  allow_implicit_invocation: false

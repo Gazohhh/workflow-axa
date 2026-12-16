@@ -13,6 +13,8 @@ Grill for every new substantive goal and every material change, even when the pr
 
 **Ask only what the user must decide**: choices that change product intent (what users get or notice), architecture (a new dependency, interface, data shape or owner), risk (safety, permissions, compatibility) or an irreversible outcome (deleted or migrated data). Settle each plain engineering choice yourself: follow the project's convention, or pick one and state it as an assumption the user can reject.
 
+Open with the goal in one sentence. Use the boundary in `../workflow/SKILL.md` section 4. Group independent decisions, show the evidence or gap behind each, and explain how each option affects the outcome. Never add a confirmation round for its own sake. For a settled small edit put the goal in the offer. For example, when a booking can be cancelled but refunds are unspecified, resolve that choice before planning payment changes.
+
 ## Before asking
 
 Finding _facts_ is your job, never the user's. Derive questions from the `workflow-clarify` journeys and settle whatever code, tests and docs already answer. Check standing answers (earlier DECISIONS, AGENTS.md "Standing answers") and never ask again what the user settled for good; when they say "always", offer to record it there.

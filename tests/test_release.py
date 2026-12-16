@@ -54,7 +54,7 @@ class ReleaseFromCheckoutTests(unittest.TestCase):
         # T22: simple-english ships as reference text with its licence; the archived skills do not ship.
         self.assertIn("skills/workflow/SIMPLE-ENGLISH.md", self.names)
         self.assertIn("skills/workflow/SIMPLE-ENGLISH.LICENSE", self.names)
-        for licence in ("skills/code-review/BLAST-RADIUS.LICENSE", "skills/workflow/UNSLOP.LICENSE"):
+        for licence in ("skills/blast-radius/LICENSE", "skills/workflow/UNSLOP.LICENSE"):
             self.assertIn(licence, self.names)
         shipped = (ROOT / "skills/workflow/SIMPLE-ENGLISH.md").read_text(encoding="utf-8")
         refs = sorted(set(re.findall(r"`(simple-english/[a-z-]+\.md)`", shipped)))
@@ -63,7 +63,7 @@ class ReleaseFromCheckoutTests(unittest.TestCase):
             self.assertIn(f"skills/workflow/{ref}", self.names)
         for name in ("interrogate", "no-comments", "wait-what"):
             self.assertIn(f"skills/{name}/SKILL.md", self.names)
-        for name in ("implement-spec", "retro", "simple-english"):
+        for name in ("implement-spec", "simple-english"):
             self.assertFalse(any(n.startswith(f"skills/{name}/") for n in self.names), name)
             self.assertFalse(any(n.startswith("docs/archive/") for n in self.names), name)
 

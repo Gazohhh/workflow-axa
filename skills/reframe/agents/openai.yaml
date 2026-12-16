@@ -1,0 +1,5 @@
+interface:
+  display_name: "Reframe"
+  short_description: "Teach domain vocabulary and rewrite the brief on explicit /reframe only."
+policy:
+  allow_implicit_invocation: false

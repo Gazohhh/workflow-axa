@@ -1,6 +1,6 @@
 {
   "name": "workflow-axa",
-  "version": "2.19.0",
+  "version": "2.20.0",
   "description": "Code-grounded workflow with shared rules audits, source-backed design kits, proactive grilling, visual approval and recoverable tasks.",
   "author": {
     "name": "Gazohhh",
@@ -38,6 +38,10 @@
     "./skills/wait-what",
     "./skills/spar",
     "./skills/verify-app",
-    "./skills/reproduce-bug"
+    "./skills/reproduce-bug",
+    "./skills/blast-radius",
+    "./skills/retro",
+    "./skills/reframe",
+    "./skills/formal-verify"
   ]
 }

@@ -6,7 +6,7 @@ Find what a change breaks outside itself, and prove the facts its safety rests o
 
 Callers are the input, not the result. Anyone can list them with a search. The job is the breakage a search does not show.
 
-This file is read in three places: step 4b of the code review in [SKILL.md](SKILL.md) on a real diff, a planning pass before the diff exists, and a direct question such as "what could this break?". Each use reports only. It edits no project file and no task record; probes and scripts run only where Probes allows. Paths in this file are relative to its folder, `skills/code-review/`; from the repository root, write them from there (`skills/interrogate/scripts/snapshot.py`).
+This file is read in three places: step 4b of the code review in `../code-review/SKILL.md` on a real diff, a planning pass before the diff exists, and a direct question such as "what could this break?". Each use reports only. It edits no project file and no task record; probes and scripts run only where Probes allows. Paths in this file are relative to its folder, `skills/blast-radius/`; from the repository root, write them from there (`skills/interrogate/scripts/snapshot.py`).
 
 ## Steps
 

@@ -61,7 +61,7 @@ def phase_reads_table() -> tuple[dict, set]:
 
 
 TYPED_SKILL = re.compile(r'<command-name>\s*/([\w:-]+)\s*</command-name>|^\s*/([\w:-]+)(?:\s|$)')
-ROUTE_LINE = re.compile(r'^[ \t>*_`]*(?:Route:\s*(Inspect)\b|(Recipe):)', re.M | re.I)
+ROUTE_LINE = re.compile(r'^[ \t>*_`]*(?:Route:\s*(Inspect)\b|(Recipe|Playbook):)', re.M | re.I)
 
 
 def typed_skill(text: str) -> str | None:

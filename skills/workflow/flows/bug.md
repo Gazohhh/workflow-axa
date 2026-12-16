@@ -1,6 +1,6 @@
 ---
 name: bug
-uses: [tdd, code-review, grilling]
+uses: [blast-radius, tdd, code-review, grilling]
 fallbacks: [Static diagnosis, Direct check]
 approval-exceptions: none
 ---
@@ -15,6 +15,6 @@ Find the first place the system goes wrong, prove it, and fix it there.
 4. **Take the complex branch** (cause unknown or intermittent, whatever else is clear): rank falsifiable hypotheses, run the probe that separates them best, shrink the failure to its minimum. After two failed fixes that share one assumption, test that assumption directly before a third.
 5. **Write the regression test first** with `tdd` and see it fail before changing the code.
 6. **Fix the root cause** until that test passes. Add a guard only for a legitimate state. A root cause outside the approved scope is a new or revised plan, never a silent widening.
-7. **Review** with `code-review`; its step 4b proves the safety facts (`../../code-review/BLAST-RADIUS.md`).
+7. **Review** with `code-review`; its step 4b proves the safety facts (`../../blast-radius/BLAST-RADIUS.md`).
 
 **Done when:** the reproduction passes, the regression test went red then green (or the recorded alternative evidence), and the review found nothing open.

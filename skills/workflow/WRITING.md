@@ -2,6 +2,10 @@
 
 How to write anything a person reads: questions, chat updates, plans, tickets, findings, reports. Agent instructions (skills, AGENTS.md) follow this package's `writing-for-agents` skill (`../writing-for-agents/SKILL.md`) for structure; this file covers the human-facing text. It is the one owner of the common writing rules and of the Unslop check. [SIMPLE-ENGLISH.md](SIMPLE-ENGLISH.md) keeps only its Strict and CHECK modes.
 
+## Effort by audience
+
+Keep chat natural. State the outcome, change or blocker once. For short updates, check accuracy and filler while drafting. Use plain language in tickets and reports. Use Strict or CHECK only on explicit request. Preserve numbers, uncertainty, quoted decisions and technical names. The same check scales with the text. Do not generate a separate editing report unless requested.
+
 ## The reader
 
 Assume no project or technical background unless the user asks for a specialist format. Be direct and adult: explain the situation and its consequence before any technical term. Keep the user's language and requested length.
@@ -72,11 +76,11 @@ Use American spelling. `simple-english/word-swaps.md` maps the overused words to
 
 ## Chat replies
 
-Every chat reply, in every mode, follows these rules:
+Use these defaults for chat unless the reader asks for another format:
 
-1. Answer in prose. No headers, no bullet lists, no bold, no tables. A code block is legal when the reader must copy it. The workflow's required formats are the exception: numbered questions with options, short lists of three or more items, and the closing state line ("**Waiting on you:**", "**Running:**", "**Done.**"), which an offer's presentation replaces: nothing follows it.
+1. Prefer short prose. Use a list for choices and a table for comparisons when that is easier to scan. A code block is legal when the reader must copy it. The workflow's required formats are the exception: numbered questions with options, short lists of three or more items, and the closing state line ("**Waiting on you:**", "**Running:**", "**Done.**"), which an offer's presentation replaces: nothing follows it.
 2. The first sentence gives the answer or the result. Do not restate the question.
-3. No em-dashes and no semicolons. Name the relation ("because", "but", "for example") or write two sentences.
+3. Explain why the result matters to the reader when the consequence is easy to miss.
 4. Define a concept term in a few words the first time you use it: "idempotent (safe to run twice)". Do not define product names.
 5. No openers ("Certainly", "Great question") and no closers ("I hope this helps", "Let me know"). Writing out contractions is a suggestion.
 6. Do not shorten quoted error text, security warnings, or confirmations before a destructive action.
@@ -87,12 +91,12 @@ After: The pods restarted and the queue lost its leader for a short time. It rec
 
 ## Self-check
 
-1. Reply: search for `—`, `;`, `**`, `#`, and a line that starts with `-`. Remove each one that the workflow formats do not need.
+1. Reply: keep the decision and its consequences visible. Cut unnecessary formatting.
 2. Document: count the words in your three longest sentences. Over 20 or 25, split. Search for `has been`, `;`, `—`, `, making`, `**`, and any heading that covers fewer than three sentences. Fix each hit. Consider each `'`, `check`, `verify` and `config` against rules 6 and 8: they are suggestions. Read each `should`, `may`, `might`, `could` and `would` against rule 5. Read each step: does it name a host, a flag, or a prior step the reader must already have? If not, add it or point to it.
 
 ## Unslop
 
-A required check. Run it after drafting, together with the self-check above, and before the cold-reader check. It removes the patterns that make text read as machine-written. The tells are listed under "Unslop tells" below, and their vocabulary is in `simple-english/word-swaps.md`. Run it on every new or changed text a person reads:
+For a brief reply check meaning and filler as you write. For longer text, run it alongside the self-check before any required cold-reader check. It removes the patterns that make text read as machine-written. The tells are listed under "Unslop tells" below, and their vocabulary is in `simple-english/word-swaps.md`. Run it on every new or changed text a person reads:
 
 - Offer inputs, the prose fields of the offer file, before `record.py offer create`. The presented offer text is never edited.
 - Tickets, PLAN, FINDINGS and DECISIONS prose, and other task records.

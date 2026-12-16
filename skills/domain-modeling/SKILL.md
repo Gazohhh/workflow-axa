@@ -13,6 +13,8 @@ Actively build and sharpen the project's domain model as you design. Use this sk
 
 Use the files the project already has: its glossary (`CONTEXT.md`, `GLOSSARY.md` or a legacy path) and `docs/adr/`. Below, `GLOSSARY.md` stands for that glossary. Never start a parallel documentation system.
 
+Within a bounded context a term has one meaning. Qualify it where the same name means something else across boundaries. When a decision changes, link the new decision to the prior record, retain its rationale and mark supersession without rewriting the original evidence.
+
 Most repos have a single context:
 
 ```

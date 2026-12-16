@@ -7,6 +7,8 @@ description: "Write or update an app's own verify skill: how to start the app, d
 
 An app's verify skill is the scripted way to drive the real app and prove what it does: start it, use a feature the way a user would, and keep the evidence. This skill writes that skill for one repository, adds screens to its feature map later, and checks the map against the app. It knows nothing about any one kind of check; the jobs that use a verify skill (see [GUIDE.md](GUIDE.md)) bring their own input and outcomes.
 
+For each acceptance item name the journey, starting state, observable result, evidence location and relevant inputs. Link the run to the tested revision and environment. A changed input reopens its affected checks. Treat an unreachable step as unverified. A healthy setup alone cannot prove a journey.
+
 Write the generated skill for the next agent, not for a person: it will be read cold, in the middle of a task, by an agent that has never seen the app.
 
 ## 1. Study the repository, not the user

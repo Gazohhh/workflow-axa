@@ -14,7 +14,8 @@ Work from the records and the code, not from memory. Write for someone new to th
 1. Read project rules and locate the named or current task. If several plausible tasks match, show the smallest useful distinction and ask which one; do not choose silently. If none exists, say so rather than creating one. For an overview of all tasks, run the workflow folder's `scripts/open_items.py <tasks-root>` first: it lists open, blocked, paused and conflicting or unbacked completion claims. Closed or removed items are not test passes.
 2. Read PLAN/TODO/FINDINGS/DECISIONS (or legacy STATUS.md and inline decisions, without demanding missing templates) and the relevant artifacts. Reconcile them with the branch or worktree, uncommitted changes, recorded verification and specialist availability. A checked TODO is not proof after its files changed; interrupted work is uncertain until inspected.
 3. Separate **agreement**, **implementation approval**, **implementation** and **verification or owner acceptance**. Approval is the task's approved offer. `record.py offer list <task-folder>` shows its cached state only, never authority by itself: the hook re-checks the presentation, the owner's answer and any later withdrawal, narrowing or stop from the conversation history before each write. On a host without the hook, check that evidence yourself in the transcripts before continuing. A task the owner listed as a pre-offer approval at the upgrade keeps its Approval line for its recorded scope. Resolve conflicting statements from evidence, not timestamps or revision numbers. Old reports are history: never edit or offer to edit an old report.
-4. Reconcile and show the task's recipe as `../workflow/SKILL.md` §3 says, keeping its classification-question history; in status mode, report a missing or stale pick without editing records.
+4. Reconcile and show the task's playbook as `../workflow/SKILL.md` §3 says. Read older `Recipe:` lines without rewriting history. Keep its classification-question history. In status mode, report a missing or stale pick without editing records.
+5. For Swarm tasks, run `python -X utf8 -I <workflow>/scripts/swarm.py <task-folder> <offer-id> status`. Compare returned attempts with workers, outputs and the current worktree. An accepted reservation without integration evidence remains unfinished. Report expired and interrupted attempts.
 
 ## status (read-only)
 
@@ -23,6 +24,8 @@ Explain in plain language: goal, current status, completed work with evidence, o
 No edits of any kind: no application or record changes, plan folders, approvals, staging, commits or installs; no tests, screenshots or saved status reports just to report status. Report missing or stale rules, unknown UI authority or design-pending work as a blocker to the next affected action, not to this answer. To go on, the owner asks for continue.
 
 ## continue
+
+For Swarm recovery, follow `../workflow-execute/SKILL.md` “Swarm execution” after the checks below. Reconcile any partially integrated files against the claim snapshot. Recheck affected evidence before releasing a stopped attempt. Retain the reservation if a worker may still be writing. Never replay a previous attempt as a new one or restart a paused worker automatically.
 
 1. Apply the installed workflow RULES.md readiness gate first, even if rule-maker never ran. Revalidate a recorded *Skip for this task* (its named gaps) and changed inputs; an unchanged skip is not asked again. If the task identity is ambiguous, ask before writing.
 2. "Continue this task" from the owner authorizes a takeover: record it and make sure nobody else is still writing. On another machine the records are not the code; move working changes only by an approved method.

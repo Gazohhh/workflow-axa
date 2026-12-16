@@ -74,7 +74,7 @@ For a change a user sees on screen: who uses it, in what situation, their goal a
 An adversarial check the user starts with `/interrogate`: other agents try to show a concrete failure of a plan or a pinned change. A failure counts only when another agent reproduces it on a pristine copy. It reports and changes nothing.
 
 **Blast radius**:
-What a change can break outside itself, beyond the callers a search lists. Code-review step 4b reports it on a diff, planning records it as safety assumptions, and "what could this break?" asks for it directly. Method: `skills/code-review/BLAST-RADIUS.md`.
+What a change can break outside itself, beyond the callers a search lists. Code-review step 4b reports it on a diff, planning records it as safety assumptions, and "what could this break?" asks for it directly. Method: `skills/blast-radius/BLAST-RADIUS.md`.
 
 **Safety fact**:
 A fact a change is safe because of, such as "this call only drops cache entries that nothing reads". Before the diff exists it is a safety assumption with the check that could falsify it. Review proves it on the evidence ladder (step 1 stated, step 5 reproduced) or marks it unproven.
@@ -98,11 +98,14 @@ The former route for a small visible edit, now absorbed into the one-ticket offe
 A rules-readiness exception the user grants for one named piece of work while project rules are missing.
 _Avoid_: scoped exception
 
-**Recipe**:
+**Swarm**:
+An execution mode for independent, authorized tickets. The coordinator reserves resources and checks results. A worker cap is the maximum concurrent delegation displayed in an offer.
+
+**Playbook**:
 The order of steps for one kind of job (bug, feature, ui, refactor and so on), in `skills/workflow/flows/`. The router picks one from `skills/workflow/flows/INDEX.md`; the skills it names do the work.
 
 **Fallback**:
-The named substitute when something a recipe needs is missing, from `skills/workflow/FALLBACKS.md`. The agent says it once, records it, and keeps going; only the conditions listed there pause work.
+The named substitute when something a playbook needs is missing, from `skills/workflow/FALLBACKS.md`. The agent says it once, records it, and keeps going; only the conditions listed there pause work.
 
 ### Rules
 
@@ -181,7 +184,9 @@ Each rule below is stated in several files today. The owner file states it in fu
 | Read instruction files whole | `skills/workflow/SKILL.md` |  |
 | What a check does not prove (loading, compliance) | `docs/EVALUATION.md` |  |
 | Name only files you opened | `skills/workflow/RULES.md` |  |
-| The blast-radius method (safety facts, where grep stops, evidence ladder, probes) | `skills/code-review/BLAST-RADIUS.md` |  |
+| Readiness, claims and attempt acceptance | `skills/workflow/scripts/swarm.py` |  |
+| Verification reuse and formal evidence | `skills/workflow/VERIFICATION.md` |  |
+| The blast-radius method (safety facts, where grep stops, evidence ladder, probes) | `skills/blast-radius/BLAST-RADIUS.md` |  |
 | The Unslop check: when it runs and what it never changes | `skills/workflow/WRITING.md` |  |
 | The Unslop tells | `skills/workflow/WRITING.md` |  |
 | Cited sources: URL and the words read there, or "unverified" | `skills/workflow/WRITING.md` |  |
@@ -209,7 +214,7 @@ Each place below writes text a person reads, and points to `skills/workflow/WRIT
 | `skills/ui-design/SKILL.md` | Kit findings and report content; application UI copy stays excluded |
 | `skills/interrogate/SKILL.md` | The three lists |
 | `skills/code-review/SKILL.md` | The review report |
-| `skills/code-review/BLAST-RADIUS.md` | The impact report |
+| `skills/blast-radius/BLAST-RADIUS.md` | The impact report |
 | `skills/plan-review/SKILL.md` | Plan findings |
 | `skills/codebase-map/SKILL.md` | Report text |
 | `skills/codebase-map/TASK-REPORT.md` | Task report prose fields |

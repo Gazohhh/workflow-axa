@@ -76,7 +76,7 @@ class OldFileMentions(unittest.TestCase):
 PLACES = {
     "skills/grilling/SKILL.md", "skills/spar/SKILL.md", "skills/spar/SPAR-FILE.md", "skills/wait-what/SKILL.md",
     "skills/resume/SKILL.md", "skills/rule-maker/AUDIT.md", "skills/rule-maker/DIAGNOSE.md", "skills/ui-design/SKILL.md",
-    "skills/interrogate/SKILL.md", "skills/code-review/SKILL.md", "skills/code-review/BLAST-RADIUS.md",
+    "skills/interrogate/SKILL.md", "skills/code-review/SKILL.md", "skills/blast-radius/BLAST-RADIUS.md",
     "skills/plan-review/SKILL.md", "skills/codebase-map/SKILL.md", "skills/codebase-map/TASK-REPORT.md",
     "skills/codebase-map/scripts/render_report.py", "skills/workflow-clarify/SKILL.md",
     "skills/workflow-specify/SKILL.md", "skills/workflow-execute/SKILL.md", "skills/workflow-deliver/SKILL.md",
