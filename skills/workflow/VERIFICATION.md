@@ -1,5 +1,7 @@
 # Choose checks by impact
 
+After a repair, rerun affected checks and review changed interactions. Keep independent integrated review. Reuse identical valid evidence under the rules below. A fast route never removes a mandatory check.
+
 Use this before the offer, after edits and after each repair. Follow project rules, the approved plan, safety boundaries and required specialist checks first. Never silently narrow an existing requirement. Changing a project rule is separate work.
 
 ## Trace the effect

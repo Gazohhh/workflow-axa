@@ -52,6 +52,7 @@ Leave out what doesn't apply; write `unknown` rather than inventing. `workflow/S
 - Changed files: <paths this task changed so far, or none>
 - Scope paths: <optional: backticked root-relative files or folders (`src/finance/`) the task may touch; a project's scoped required reads use it>.
 - Next safe action: <last result and the specific next step>
+- Resume here: <current goal and plan version, latest decision and why, live authority and expired permissions, last verified evidence and outstanding evidence IDs. Link to the entries above instead of repeating them.>
 
 ## Working context
 - Owner (a name, never an email address); repository / branch / worktree; task identity and why

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.21.0 — Workflow approvals, handoffs and recovery (2026-12-20)
+
+- Include supporting tests and checks in the first approval request. Uncovered paths and changed outcomes still require permission. Grilling remains part of clarification.
+- Show the current plan version, decision, outstanding evidence and next action together. Keep earlier decisions and approval identifiers intact.
+- Prioritize ready work by pending dependents within the approved maximum of two workers. Inspect expired reservations with `swarm.py recover` before releasing them. Recovery never releases a writer automatically.
+- Add a local Python and hook registration check. Verify live enforcement separately. See [upgrade guidance](UPGRADE.md).
+- Two Claude Code refusal checks passed on 2.20.0 and the pre-release development snapshot labelled 2.20.1. The final 2.21.0 archive has no live host results yet. End-to-end speed remains unmeasured.
+
 ## 2.20.1 — Hook type fixes (2026-12-16)
 
 - Resolve 77 mypy findings in the hooks and make the hook type check mandatory in CI. Add a regression test for missing read-evidence loaders.

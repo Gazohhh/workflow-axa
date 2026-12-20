@@ -9,6 +9,8 @@ Route by intent and authority. **Pick the playbook (§3), then invoke the phase 
 
 ## 1. Check rules readiness
 
+For changes and resumes, follow the hook checks in [RULES.md](RULES.md).
+
 Read [RULES.md](RULES.md) before planning or writing; check adequacy even if rule-maker never ran. If rules are missing or weak: name the gaps and ask *Set up rules now* or *Skip for this task*; read-only work continues meanwhile, writes wait for the answer. Inspection can report rules gaps without setup. UI plans read `../ui-design/SKILL.md`. Write or offer new CSS only when the machine CSS switch is on and the project allows it (`rule-maker/rules/DESIGN.md` rule 1); record approved sources and preview/release limits.
 
 ## 2. Find the task

@@ -3,6 +3,7 @@ import concurrent.futures
 import importlib.util
 import json
 import tempfile
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -181,3 +182,69 @@ class Scheduler(unittest.TestCase):
         self.assertEqual(self.run_action('claim', b), [])
         self.run_action('release', a, attempt=item['attempt'])
         self.assertEqual(len(self.run_action('claim', b)), 1)
+
+    def test_closed_branches_do_not_raise_priority(self):
+        task = self.project('closed', ticket(1, 'src/a') + ticket(2, 'src/b') +
+                            ticket(3, 'src/c', 'T1', status='Cancelled') +
+                            ticket(4, 'src/d', 'T3') + ticket(5, 'src/e', 'T2'), 1)
+        for action in ('ready', 'claim'):
+            self.assertEqual('T2', self.run_action(action, task)[0]['ticket'])
+
+    def test_recovery_lists_each_changed_path_once(self):
+        task = self.project('overlap', ticket(1, 'src/a', inputs=['src/a']))
+        self.run_action('claim', task)
+        (self.root / 'src/a').write_text('partial')
+        with patch.object(swarm.time, 'time', return_value=time.time() + swarm.LEASE + 5):
+            self.assertEqual(['src/a'], self.run_action('recover', task)[0]['changed'])
+
+    def test_first_claim_does_not_resolve_missing_state(self):
+        resolve = Path.resolve
+        def during_creation(path, *args, **kwargs):
+            if path.name == 'swarm.json' and not path.exists():
+                return path.parent
+            return resolve(path, *args, **kwargs)
+        with patch.object(Path, 'resolve', during_creation):
+            self.assertEqual(2, len(self.run_action('claim')))
+
+    def test_existing_aliased_state_refused(self):
+        self.run_action('claim')
+        resolve = Path.resolve
+        def alias(path, *args, **kwargs):
+            return self.root / 'other' if path.name == 'swarm.json' else resolve(path, *args, **kwargs)
+        with patch.object(Path, 'resolve', alias), self.assertRaisesRegex(ValueError, 'reservation path'):
+            self.run_action('claim')
+
+    def test_priority_and_refill(self):
+        task = self.project('chain', ticket(1, 'src/a') + ticket(2, 'src/b') + ticket(3, 'src/c', 'T2') + ticket(4, 'src/d', 'T3'), 1)
+        first, = self.run_action('claim', task)
+        self.assertEqual('T2', first['ticket'])
+        self.run_action('release', task, attempt=first['attempt'])
+        todo = task / 'TODO.md'
+        todo.write_text(ticket(1, 'src/a') + ticket(2, 'src/b', status='Verified') + 'Evidence: V4\n' +
+                        ticket(3, 'src/c', 'T2') + ticket(4, 'src/d', 'T3'))
+        next_job, = self.run_action('claim', task, verified=['T2'])
+        self.assertEqual('T3', next_job['ticket'])
+
+    def test_recovery_never_releases_an_unknown_writer(self):
+        claims = self.run_action('claim')
+        self.assertEqual([], self.run_action('recover'))
+        (self.root / 'src/a').write_text('partial')
+        with patch.object(swarm.time, 'time', return_value=time.time() + swarm.LEASE + 5):
+            result = self.run_action('recover')
+            self.assertEqual([['src/a'], []], [c['changed'] for c in result])
+            self.assertEqual(claims, self.run_action('status'))
+            self.assertEqual([], self.run_action('claim'))
+            self.assertEqual([], swarm.run(self.task, 2, 'recover'))
+            self.run_action('release', attempt=claims[1]['attempt'])
+            self.assertEqual('T2', self.run_action('claim')[0]['ticket'])
+            self.assertEqual('partial', (self.root / 'src/a').read_text())
+
+    def test_reversal_and_followup_restriction_do_not_keep_old_authority(self):
+        self.run_action('claim')
+        data = dict(behaviour='Remove score labels.', paths=['src/', '.artifacts/workflow-axa/'],
+                    delegable_paths=['src/'], worker_cap=2)
+        swarm.offers.revise(self.task, 1, data)
+        swarm.offers.revise(self.task, 2, dict(data, conditions=['review first']))
+        for number in [1, 2, 3]:
+            with self.assertRaises(ValueError):
+                swarm.run(self.task, number, 'claim')

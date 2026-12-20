@@ -133,6 +133,8 @@ Owner file: `skills/<skill>/SKILL.md` unless named.
 
 ## Approval reuse
 
+Superseding an offer ends its authority for every covered ticket, including during a draft reversal or chained restriction. Only independently authorized work can continue. Scheduler recovery grants no permission and releases no claim. See `tests/test_swarm.py` for both cases and `tests/test_offer_transitions.py` for offer states. Local launcher and event matcher checks are covered by `tests/test_hook_health.py`.
+
 An install operation covers one root, command and set of dependency inputs. The current task and original decision must verify. The legacy checker retains direct permission only. See `tests/test_approval_installs.py`.
 
 Compact revisions bind the complete new offer and the preceding decision. The hook verifies the approval chain before accepting the new answer. A missing decision needs a full presentation. Older presentations retain their formats. See `tests/test_approval_revision_evidence.py` and `tests/test_offer_revisions.py`.

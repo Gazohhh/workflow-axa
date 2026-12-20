@@ -14,6 +14,8 @@ A layout tidy changes layout, not state: keep a checkbox line as it is, or conve
 
 ## Revisions
 
+Use one reader-facing plan version tied to the accepted revision. Keep pending proposals separate. On acceptance replace conflicting current wording in PLAN and active TODO entries. In the existing revision log preserve the date, old and new wording, reason and decision reference. Link unresolved evidence and expired permissions from the checkpoint. Apply restrictions immediately. A displayed version never grants authority.
+
 | Event | Record |
 |---|---|
 | Material change to behavior, approach, risk or protected scope | New proposed revision showing the delta; reopen the agreement, then implementation approval, for the affected parts only |

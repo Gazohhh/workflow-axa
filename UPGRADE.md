@@ -1,4 +1,10 @@
-# Upgrade to workflow-axa 2.20.1
+# Upgrade to workflow-axa 2.21.0
+
+## Upgrade to 2.21.0
+
+No task or settings migration is required. Keep existing approval IDs and archived decisions. Before switching versions or rolling back, stop workers, inspect outstanding reservations and preserve partial edits. An expired reservation does not prove a worker has stopped. Older versions can inspect reservations with `status`.
+
+After an authorized update, restart the host and check that its `python` resolves to Python 3.10 or later in the Python 3 series. On Windows, restart the parent application after changing PATH. Follow [Checking hooks and recovering interrupted work](README.md#checking-hooks-and-recovering-interrupted-work) to distinguish package checks from live registration. No new approval is implied by upgrading.
 
 ## Upgrade to 2.20.1
 

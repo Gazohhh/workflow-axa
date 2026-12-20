@@ -1,4 +1,4 @@
-# Workflow AXA — 2.20.1
+# Workflow AXA — 2.21.0
 
 **One command:** `/workflow` (Claude plugin: `/workflow-axa:workflow`). The agent reads your repository, clarifies consequential choices, presents an offer and asks one question, then builds and checks the approved work. You can also ask it to **explain or review** code without creating task records or an offer.
 
@@ -123,6 +123,19 @@ Human acceptance stays recorded once. Component edits can refresh current previe
 ```
 
 Plugin syntax is shown; standalone names depend on the host. The main sequence is **rules readiness → find/reuse task → clarify (inspect current code, grilling, agreement) → specify (tickets, test seams, the offer and the one question: implementation approval) → execute (tickets, reviews, integration) → deliver (evidence reconciliation and final report)**. Each phase skill refuses to start without its prerequisites and names the phase that must run first. Kit setup or rule setup does not approve application changes. Backend work does not require a kit.
+
+## Checking hooks and recovering interrupted work
+
+From the package root run `python -X utf8 -I skills/workflow/scripts/hook_health.py`. On Windows you can start the probe with `py` instead. Exit 0 confirms local prerequisites only. For warnings, compare the named event and matcher with the package, and check where the host resolves `python`. Running the probe with `py` does not change how hooks launch. Check the current host's hook listing or startup diagnostics for the loaded package and events. Without that evidence, registration is unverified. Registration alone cannot prove enforcement.
+
+For interrupted parallel work, the coordinator finds the task folder under the project's plans and the offer number in its PLAN checkpoint. From the project root substitute the package path, task folder and numeric offer ID below.
+
+```text
+python -X utf8 -I <package>/skills/workflow/scripts/swarm.py <task-folder> <offer-id> status
+python -X utf8 -I <package>/skills/workflow/scripts/swarm.py <task-folder> <offer-id> recover
+```
+
+Status lists reservations for the task. Recovery lists expired attempts for that offer and leaves them held. Match the attempt to the worker, inspect its scratch output and preserve partial edits even if the changed list is empty. Only after confirming the writer stopped and reconciling its output, replace `recover` with `release <attempt-id>` for that same offer. When unsure, keep the reservation.
 
 ## Install and check
 

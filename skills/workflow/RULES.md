@@ -1,5 +1,12 @@
 # Rules readiness — compatibility entry
 
+On the first change or resume in a session, and again if the host, package or runtime changes, check both layers below. Reuse the result within that session while those inputs stay unchanged.
+
+1. **Local prerequisites.** From the trusted package root run `python -X utf8 -I skills/workflow/scripts/hook_health.py` (use `py` on Windows if needed). This checks package declarations, matchers, files and the local launcher only. A host may use a different PATH.
+2. **Live session.** Use the host's session hook listing or startup diagnostics to check the loaded package path, events and matchers against the intended package. Record the evidence and report missing registrations. If the host exposes no evidence, report registration as unverified. Report enforcement separately as unverified unless observed in this session. A local pass cannot establish either.
+
+Report gaps once before relying on enforcement. On hosts without these hooks check scope and the owner's actual decision manually. Stop affected work if required enforcement or authority is missing. Never install or change settings as a fallback.
+
 The authoritative procedure is `../rule-maker/rules/READINESS.md`, in this same package.
 `START.md` and `CORE.md` there are loaded by the global instructions once the owner has activated the rules (`../rule-maker/scripts/activate_rules.py --apply`); read them when they are not in your context. Before substantive planning or writing, read `READINESS.md` there and run the stamp once in workflow mode as described below. START selects version-relevant ENGINEERING.md modules, not every framework. Missing library: pause affected work, never fetch or invent a substitute.
 

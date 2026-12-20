@@ -5,6 +5,8 @@ description: "Check a finished or stopped task against its evidence and write th
 
 # Workflow deliver
 
+Before handing off, check that the checkpoint alone identifies current authority, unresolved evidence and the next safe action. Correct stale pointers.
+
 Report what was requested, built and verified, including gaps. Deliver never fixes, builds or approves. Lead with the outcome, then report changed decisions, remaining gaps and the next action. For concurrent work reconcile every attempt against the integrated snapshot. A lost worker, an untested combination or stale evidence cannot close a ticket.
 
 Read shared policies from sibling `../workflow/`: RULES.md, TASK-FOLDER.md and WRITING.md before step 1; any other file there only when a step below names your case. Stop if missing; never use another skills root's copy.

@@ -1,6 +1,6 @@
 """Schedule local ticket workers. Only the coordinator runs this script.
 
-Usage: swarm.py TASK OFFER ready|claim|status|accept|release [ATTEMPT] [--verified T1 T2]
+Usage: swarm.py TASK OFFER ready|claim|status|recover|accept|release [ATTEMPT] [--verified T1 T2]
 
 Run ready before claim. Claim recomputes readiness under the workspace and offer
 locks. A reservation is a scheduling decision, never authority or verification.
@@ -16,6 +16,7 @@ import importlib.util
 import json
 import re
 import secrets
+import stat
 import subprocess
 import time
 from graphlib import TopologicalSorter
@@ -86,7 +87,22 @@ def parse_plan(task):
     order = list(TopologicalSorter(graph).static_order())
     if set(order) != set(graph):
         raise ValueError('Unknown dependency in TODO')
-    return work, graph, states
+    downstream = {key: set() for key in graph}
+    for key in reversed(order):
+        if states[key] in ('open', 'blocked'):
+            for dep in graph[key]:
+                downstream[dep].add(key)
+                downstream[dep].update(downstream[key])
+    ranked = sorted(work, key=lambda key: -len(downstream[key]))
+    return {key: work[key] for key in ranked}, graph, states
+
+
+def snapshot_files(root, files, inputs):
+    snapshot = {}
+    for name in dict.fromkeys(files + inputs):
+        path = target(root, name)
+        snapshot[name] = hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+    return snapshot
 
 
 def binding(root, offer, key, job):
@@ -103,10 +119,7 @@ def binding(root, offer, key, job):
         for field in ('paths', 'delegable_paths'):
             if not any(offers._covers(scope, file) for scope in canon[field]):
                 raise ValueError(f'{file} outside {field}')
-    snapshot = {}
-    for file in spec['files'] + spec['inputs']:
-        path = target(root, file)
-        snapshot[file] = hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+    snapshot = snapshot_files(root, spec['files'], spec['inputs'])
     return dict(spec, task=offer['task'], ticket=key, workspace=root.as_posix(), offer=offer['id'],
                 scope=offer['hash'], decision=offers.offer_hash(offer['decision']), snapshot=snapshot, body=body)
 
@@ -162,8 +175,19 @@ def eligible(task, root, offer, verified, claims, cap, only=None):
     return chosen
 
 
+def check_reservation_path(path):
+    try:
+        info = path.lstat()
+    except FileNotFoundError:
+        return False
+    if (stat.S_ISLNK(info.st_mode) or getattr(info, 'st_file_attributes', 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            or path.resolve(strict=True) != path):
+        raise ValueError(f'Unexpected reservation path: {path.name}')
+    return True
+
+
 def load_state(path, root):
-    if not path.exists():
+    if not check_reservation_path(path):
         return [], None
     raw = path.read_bytes()
     data = json.loads(raw, object_pairs_hook=offers._unique_fields)
@@ -178,8 +202,22 @@ def run(task, number, action, attempt=None, verified=()):
         raise ValueError('Expected docs/plans/<task>')
     root = task.parents[2]
     state = root / STORE / 'swarm.json'
-    if state.resolve() != state or state.is_symlink() or state.with_suffix('.lock').is_symlink():
-        raise ValueError('Unexpected reservation path')
+    check_reservation_path(state.parent.parent)
+    check_reservation_path(state.parent)
+    if state.with_suffix('.lock').is_symlink():
+        raise ValueError('Unexpected reservation path: swarm.lock')
+    if action == 'recover':
+        claims, _ = load_state(state, root)
+        expired = []
+        for claim in claims:
+            if (claim['task'] != task.name or claim['offer'] != number
+                    or claim['expires'] > time.time()):
+                continue
+            current = snapshot_files(root, claim['files'], claim['inputs'])
+            changed = [name for name, digest in current.items() if digest != claim['snapshot'][name]]
+            expired.append(dict(ticket=claim['ticket'], attempt=claim['attempt'],
+                                changed=changed, accepted=claim['accepted'], held=True))
+        return expired
     if action == 'status':
         claims, _ = load_state(state, root)
         return [c for c in claims if c['task'] == task.name]
@@ -194,6 +232,7 @@ def run(task, number, action, attempt=None, verified=()):
             return eligible(task, root, offer, verified, claims, cap)
     if action == 'claim':
         state.parent.mkdir(parents=True, exist_ok=True)
+        check_reservation_path(state.parent)
     with record.task_lock.held(state.with_suffix('.lock'), wait=2), offers.task_lock(task):
         claims, digest = load_state(state, root)
         if action == 'release':
@@ -230,7 +269,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('task', type=Path)
     parser.add_argument('offer', type=int)
-    parser.add_argument('action', choices=['ready', 'claim', 'status', 'accept', 'release'])
+    parser.add_argument('action', choices=['ready', 'claim', 'status', 'recover', 'accept', 'release'])
     parser.add_argument('attempt', nargs='?')
     parser.add_argument('--verified', nargs='*', default=[])
     args = parser.parse_args()

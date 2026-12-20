@@ -76,6 +76,8 @@ The installable package includes `skills/codebase-map/scripts/record_projection.
 
 ## What enforces the contract?
 
+The local hook health probe checks package declarations and the launcher. Session registration and observed enforcement need separate evidence. Recovery reports expired reservations without releasing them. Only the coordinator reconciles and releases an attempt.
+
 Claude Code runs the hooks registered in `hooks/hooks.json`, with known gaps for indirect shell/MCP writes:
 
 | Event | Hook | What it does |

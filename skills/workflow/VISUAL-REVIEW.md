@@ -4,6 +4,8 @@ This file owns both approval gates. `workflow-clarify` runs the agreement, `work
 
 ## The gates
 
+For parallel work, put the proposed execution mode in the behavior summary before generating the offer. Auto uses up to two ready workers. One at a time uses one, or keep the work local without delegation. A requested maximum must fit the supported cap (1 or 2). State the actual cap and delegated paths. Use the existing approval question. Do not ask for a worker count on a short local fix.
+
 | Gate | The user confirms | Shown as | Allows | Recorded in |
 |---|---|---|---|---|
 | 1 — Agreement | Behavior, scope, exclusions, journeys, acceptance, assumptions | PLAN `## Agreement` + chat summary | Tickets and the offer; **no code** | Checkpoint `Agreement` line, DECISIONS |
