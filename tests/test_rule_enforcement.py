@@ -49,7 +49,7 @@ class ReadOnlySkills(ApprovalHookCase):
         self.allowed(self.approved())
 
     def test_plan_review_interrogate_and_spar_refuse_project_writes_until_another_skill_starts(self):
-        for name in ("plan-review", "interrogate", "spar", "retro", "reframe", "blast-radius"):
+        for name in ("plan-review", "interrogate", "spar", "retro", "reframe", "sharpen", "blast-radius"):
             for start in ("typed", "skill"):
                 with self.subTest(skill=name, start=start):
                     rows = self.approved()
@@ -64,7 +64,7 @@ class ReadOnlySkills(ApprovalHookCase):
                     self.allowed(rows)
 
     def test_impact_and_terminology_are_strictly_read_only(self):
-        for name in ("blast-radius", "reframe"):
+        for name in ("blast-radius", "reframe", "sharpen"):
             rows = self.approved()
             rows.owner(f"/{name}")
             self.denied(rows, "active skill is " + name, tool="Write",

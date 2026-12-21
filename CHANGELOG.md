@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.22.0 — Sharpen (2026-12-21)
+
+- Use `/sharpen` to identify missing expert practice, raw evidence, concrete methods and an independent check. It returns a rewritten prompt in chat. Combine it with `/reframe` for terminology first.
+- The prompt asks the executing agent to prototype testable choices and recommend an option from observations. Product preferences stay with the owner.
+- Clarify reuses the method when success is hard to measure. Routine fixes skip it. Grilling and approval requirements remain unchanged.
+- The Claude Code approval hook treats standalone Sharpen as read-only, including task records.
+
 ## 2.21.0 — Workflow approvals, handoffs and recovery (2026-12-20)
 
 - Include supporting tests and checks in the first approval request. Uncovered paths and changed outcomes still require permission. Grilling remains part of clarification.

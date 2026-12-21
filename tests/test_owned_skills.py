@@ -11,16 +11,16 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 FORMERLY_COPIED = ("grilling", "tdd", "code-review", "writing-for-agents", "codebase-design",
-                   "domain-modeling", "retro", "reframe", "formal-verify", "blast-radius")
+                   "domain-modeling", "retro", "reframe", "sharpen", "formal-verify", "blast-radius")
 # T22 (2.9.0): implement-spec is archived with their licences; simple-english is reference text
 # inside the workflow skill, with its licence beside it.
 ARCHIVED = ("implement-spec", "simple-english")
-USER_ONLY = {"retro", "reframe", "formal-verify"}
+USER_ONLY = {"retro", "reframe", "sharpen", "formal-verify"}
 # The owner asked (2026-11-12) for no reference to where these skills came from anywhere under skills/.
 # LICENSE files are exempt: the MIT licence requires its copyright notice to stay with the copied text.
 SOURCE_MENTIONS = re.compile(
     r"mattpocock|matt-pocock|Matt Pocock|\bMatt's\b|\bMatt\b|AminBlg|SimpleEnglish|Bundled with workflow-axa"
-    r"|workflow-axa adaptation|\bupstream\b|cathrynlavery|\bLavery\b|pstack|Lauren Tan|cursor/plugins",
+    r"|workflow-axa adaptation|\bupstream\b|cathrynlavery|\bLavery\b|backnotprop|pstack|Lauren Tan|cursor/plugins",
     re.IGNORECASE,
 )
 # Lower-case only: the compatibility file DIAGRAM-DESIGN.md keeps its name.
@@ -30,7 +30,7 @@ TEXT_SUFFIXES = {".md", ".json", ".py", ".txt", ".html", ".css", ".js", ".yaml",
 
 class OwnedSkillTests(unittest.TestCase):
     def test_manual_specialists_and_generated_checks_require_an_owner_request(self):
-        for name in ("reframe", "retro", "formal-verify"):
+        for name in ("reframe", "sharpen", "retro", "formal-verify"):
             directory = ROOT / "skills" / name
             self.assertIn("disable-model-invocation: true", (directory / "SKILL.md").read_text(encoding="utf-8"))
             self.assertIn("allow_implicit_invocation: false",
@@ -57,6 +57,20 @@ class OwnedSkillTests(unittest.TestCase):
         self.assertIn("MIT License", (ROOT / "skills/workflow/SIMPLE-ENGLISH.LICENSE").read_text(encoding="utf-8"))
         self.assertFalse((ROOT / "skills/workflow/specialists").exists(), "old bundled folder must be gone")
         self.assertFalse((ROOT / "skills/workflow/specialists.json").exists(), "D17: no catalogue of external providers")
+
+    def test_sharpen_shares_one_method_with_conditional_clarification(self):
+        folder = ROOT / "skills/sharpen"
+        command = (folder / "SKILL.md").read_text(encoding="utf-8")
+        method = (folder / "METHOD.md").read_text(encoding="utf-8")
+        clarify = (ROOT / "skills/workflow-clarify/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("METHOD.md", command)
+        self.assertIn("read-only", command)
+        self.assertIn("../sharpen/METHOD.md", clarify)
+        self.assertNotIn("../sharpen/SKILL.md", clarify)
+        self.assertIn("Skip this for routine fixes", clarify)
+        for term in ("expert", "raw evidence", "methods and tools", "independent check",
+                     "prototype", "observations", "preferences"):
+            self.assertIn(term, method.lower())
 
     def test_phase_skills_load_their_sibling_skills(self):
         uses = {"workflow-clarify": ["../grilling/SKILL.md"],
@@ -98,7 +112,7 @@ class OwnedSkillTests(unittest.TestCase):
                 self.assertIn(path, files)
                 self.assertTrue((ROOT / path).is_file())
         self.assertEqual(["blast-radius", "code-review", "codebase-design", "domain-modeling", "formal-verify", "grilling", "implement-spec", "reframe", "reproduce-bug",
-                          "retro", "simple-english", "tdd", "verify-app", "writing-for-agents"], licensed_skills(ROOT))
+                          "retro", "sharpen", "simple-english", "tdd", "verify-app", "writing-for-agents"], licensed_skills(ROOT))
 
     def test_no_file_under_skills_names_where_a_skill_came_from(self):
         hits = []

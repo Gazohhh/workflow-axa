@@ -1,4 +1,4 @@
-# Workflow AXA — 2.21.0
+# Workflow AXA — 2.22.0
 
 **One command:** `/workflow` (Claude plugin: `/workflow-axa:workflow`). The agent reads your repository, clarifies consequential choices, presents an offer and asks one question, then builds and checks the approved work. You can also ask it to **explain or review** code without creating task records or an offer.
 
@@ -32,7 +32,7 @@ CI (`.github/workflows/ci.yml`) runs the validator, ruff and the tests on Window
 
 The other skills in your `/` menu are parts of `/workflow`; you rarely need to type them (`resume` for where things stand).
 
-Full replacement package: **26 skills** (14 workflow-axa skills plus 12 that began as copies of other MIT projects and are now maintained here; the list is in `.claude-plugin/plugin.json`; credits in [VENDORED-SKILLS.md](VENDORED-SKILLS.md)), shared version-aware rules, rules-readiness, proactive grilling, approved flowchart reports, recoverable records and the artifact policy.
+Full replacement package: **27 skills** (14 workflow-axa skills plus 13 that began as copies of other MIT projects and are now maintained here; the list is in `.claude-plugin/plugin.json`; credits in [VENDORED-SKILLS.md](VENDORED-SKILLS.md)), shared version-aware rules, rules-readiness, proactive grilling, approved flowchart reports, recoverable records and the artifact policy.
 
 **Renamed skills (2.9.0).** No redirect skills are kept; use the new names:
 
@@ -56,6 +56,7 @@ Use `/blast-radius` for a direct impact report. The following commands run only 
 
 - `/retro` examines selected sessions and suggests improvements without applying them.
 - `/reframe` researches terminology and rewrites a brief.
+- `/sharpen` identifies missing expertise, raw evidence, methods and independent checks, then rewrites your prompt. Try `/sharpen Find out why checkout is slow`. Combine it with `/reframe` for terminology first. Neither command starts implementation.
 - `/formal-verify create` builds a project check, `check` runs an existing check, and `maintain` reconciles the verification with the code. Results include bounds and assumptions. No checker is installed automatically.
 
 `code-review` also checks comments and reader load, and adds a blast-radius step when anything outside the diff reads what changed. That step follows `skills/blast-radius/BLAST-RADIUS.md`: it proves the facts a change is safe because of as far as running code allows, or marks them unproven, and looks where a search stops. Planning records those safety assumptions, every playbook except new-project names the step, and "what could this break?" gets the same report as an inspection. The interrogate, no-comments, reader-load and wait-what ideas were adapted from pstack and Matt Pocock's skills without copying text. The blast-radius method and the Unslop tells (below) adapt pstack text under its MIT licence ([VENDORED-SKILLS.md](VENDORED-SKILLS.md)).
@@ -139,7 +140,7 @@ Status lists reservations for the task. Recovery lists expired attempts for that
 
 ## Install and check
 
-Replace the complete plugin or all **26 complete skill folders** together (the list in `.claude-plugin/plugin.json`): `workflow`, `codebase-map`, `resume`, `plan-review`, `rule-maker`, `ui-design`, `workflow-clarify`, `workflow-specify`, `workflow-execute`, `workflow-deliver`, and the bundled `grilling`, `tdd`, `code-review`, `writing-for-agents`, `codebase-design` and `domain-modeling`, the user commands `interrogate`, `no-comments`, `wait-what` and `spar`, `blast-radius`, `retro`, `reframe`, `formal-verify`, and the app-checking skills `verify-app` and `reproduce-bug`. Keep them as siblings from the same version; a phase skill without its matching `workflow` folder stops and reports the gap. Preserve separately installed skills and actual user modifications after review. Use one stable active installation, start fresh sessions, then check from the installed package:
+Replace the complete plugin or all **27 complete skill folders** together (the list in `.claude-plugin/plugin.json`): `workflow`, `codebase-map`, `resume`, `plan-review`, `rule-maker`, `ui-design`, `workflow-clarify`, `workflow-specify`, `workflow-execute`, `workflow-deliver`, and the bundled `grilling`, `tdd`, `code-review`, `writing-for-agents`, `codebase-design` and `domain-modeling`, the user commands `interrogate`, `no-comments`, `wait-what` and `spar`, `blast-radius`, `retro`, `reframe`, `sharpen`, `formal-verify`, and the app-checking skills `verify-app` and `reproduce-bug`. Keep them as siblings from the same version; a phase skill without its matching `workflow` folder stops and reports the gap. Preserve separately installed skills and actual user modifications after review. Use one stable active installation, start fresh sessions, then check from the installed package:
 
 ```bash
 python -X utf8 skills/rule-maker/scripts/audit_installation.py --check-global

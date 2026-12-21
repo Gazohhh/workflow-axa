@@ -1,4 +1,8 @@
-# Upgrade to workflow-axa 2.21.0
+# Upgrade to workflow-axa 2.22.0
+
+## Upgrade to 2.22.0
+
+Replace the complete Claude plugin or all 27 skill folders together. Keep `sharpen` beside `workflow-clarify` so Clarify can read the shared method. Start a fresh session. No task, global rules or settings migration is required.
 
 ## Upgrade to 2.21.0
 

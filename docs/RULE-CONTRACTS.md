@@ -118,6 +118,7 @@ Owner file: `skills/<skill>/SKILL.md` unless named.
 | tdd | Report only what ran; test only at agreed seams | Red, green, refactor; one slice at a time | Spotting anti-patterns |
 | blast-radius | Report only, use isolated probes | Map hidden consumers and prove assumptions against the final diff | Identify the strongest feasible evidence |
 | reframe | Manual, read-only | Verify terminology against primary examples | Choose useful neighboring fields |
+| sharpen | Manual, read-only | Four findings and a rewritten prompt in chat | Clarify can reuse the method without starting the command |
 | retro | Manual, bounded session selection | Separate observed facts from suggestions and suppress private content | Prioritize recurring problems |
 | formal-verify | Manual in all three modes. Check never edits product or models | Record bounds, implementation conformance and drift | Choose an appropriate checker |
 | code-review | The Standards and Spec axes stay separate; blast radius reports only; probes within the diagnostic allowance, writes only in a verified isolated copy | Pin the diff; find sources; output read before the axes (step 3b, AUDIT.md); run and aggregate; step 4b follows BLAST-RADIUS.md when anything outside the diff reads what changed | Whether each baseline smell applies; which safety facts carry the most risk |

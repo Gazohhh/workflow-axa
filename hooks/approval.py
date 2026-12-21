@@ -1229,6 +1229,7 @@ def problem_for(event: dict) -> str | _Legacy | None:
 READ_ONLY_SKILLS = {
     "blast-radius": (False, "reports impact only (skills/blast-radius/SKILL.md)"),
     "reframe": (False, "researches terminology only (skills/reframe/SKILL.md)"),
+    "sharpen": (False, "rewrites the task in chat only (skills/sharpen/SKILL.md)"),
     "retro": (True, "reviews selected sessions only (skills/retro/SKILL.md)"),
     "wait-what": (False, "only re-explains the last message: no new work, no edits and no records "
                          "(skills/wait-what/SKILL.md). It ends with the owner's next message"),
