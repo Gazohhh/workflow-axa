@@ -1247,10 +1247,7 @@ READ_ONLY_HINTS = tuple(name.encode() for name in READ_ONLY_SKILLS) + (b"Route:"
 
 def read_only_problem(event: dict[str, Any], targets: list[tuple[str, str, str]], project: paths.Project,
                       transcript: Path) -> str | None:
-    """While the latest package skill started in this session (typed or a Skill call) is a read-only one, or the
-    router's latest route notice is `Route: Inspect` with no owner message since, a project write is refused, except
-    what that skill's SKILL.md lets it write. wait-what holds only until the owner's next message; the others until
-    another skill starts. The transcript is parsed (read_evidence.scan_reads) only when it names one of them."""
+    """Keep the strongest review restriction until Workflow or a phase starts. Consent is checked separately."""
     writes = []
     for kind, where, label in targets:
         if kind == "path":
@@ -1264,10 +1261,13 @@ def read_only_problem(event: dict[str, Any], targets: list[tuple[str, str, str]]
     if not writes or not any(hint in transcript.read_bytes() for hint in READ_ONLY_HINTS):
         return None
     found = checks.ReadEvidence(str(transcript)).get()  # a broken library or transcript raises: main() fails closed
-    skill = found.get("skill")
-    if skill in READ_ONLY_SKILLS and (skill != "wait-what" or found.get("skill_turns") == 0):
+    active = found["consulted"]
+    reviews = [name for name in active if name in READ_ONLY_SKILLS and
+               (name != "wait-what" or active[name] == 0)]
+    if reviews:
+        skill = min(reversed(reviews), key=lambda name: READ_ONLY_SKILLS[name][0])
         records_ok, does = READ_ONLY_SKILLS[skill]
-        name = f"the active skill is {skill}, which {does}"
+        name = f"the active skill is {skill}, which {does}. To change tasks, start /workflow. Approval still applies"
     elif found.get("inspect"):
         records_ok, name = True, ("this session's route is Inspect (`Route: Inspect`), which is read-only (skills/"
                                   "workflow/SKILL.md §2); task records stay writable. When the owner asks for a change, "

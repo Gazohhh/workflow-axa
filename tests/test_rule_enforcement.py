@@ -85,6 +85,33 @@ class ReadOnlySkills(ApprovalHookCase):
         self.denied(rows, "the active skill is spar", tool="Write",
                     data=write_to(self.repo / "docs/spar/2026-12-10-vat/notes.md"))
 
+    def test_nested_review_and_explicit_return(self):
+        rows = self.approved()
+        rows.owner("/plan-review review this")
+        skill_call(rows, "workflow-axa:codebase-design")
+        self.denied(rows, "active skill is plan-review")
+        rows.owner("/wait-what")
+        self.denied(rows, "active skill is wait-what")
+        rows.owner("thanks")
+        self.denied(rows, "active skill is plan-review")
+        rows.owner("Thanks.\n/workflow fix it")
+        self.allowed(rows)
+
+    def test_quoted_routes_and_no_consent(self):
+        rows = self.approved()
+        rows.owner("/sharpen improve")
+        for example in ("> /workflow fix", "```text\n/workflow fix\n```", "    /workflow fix", "Here is an example:\n> /workflow fix"):
+            rows.owner(example)
+            self.denied(rows, "active skill is sharpen", "/workflow")
+        skill_call(rows, "workflow-axa:plan-review")
+        self.denied(rows, "active skill is sharpen", tool="Write", data=write_to(self.folder / "notes.md"))
+        rows.owner("Thanks.\n/workflow fix it")
+        self.allowed(rows)
+        rows = self.presented()
+        rows.owner("/sharpen improve")
+        rows.owner("Thanks.\n/workflow fix it")
+        self.denied(rows)
+
     def test_a_git_operation_is_refused_too(self):
         rows = self.approved()
         rows.owner("/plan-review")

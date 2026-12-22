@@ -1,5 +1,7 @@
 # Feature map section
 
+Resolve the [project guide](PROJECT-GUIDE.md) first. All `.claude/skills/verify-<app>/` paths below are examples relative to the repository. Use the chosen guide directory throughout.
+
 One file per user-facing screen or feature, in `.claude/skills/verify-<app>/features/`, listed in that folder's `README.md`. Write it from the user's point of view; read the current code paths at run time instead of freezing them here.
 
 The folder's `README.md` holds the index (one line per file: what it covers), the baseline preconditions every section starts from (the app started with Launch, Doctor passed, the test account logged in), and the driving rules (stable selectors only, restore data a journey changed, keep the evidence).

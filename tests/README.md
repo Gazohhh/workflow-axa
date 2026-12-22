@@ -311,3 +311,7 @@ Live cases and their results:
 - `behavioral/cases.json` uses schema 2 (`trace_checks`, `rubric`; [SCHEMA.md](behavioral/SCHEMA.md)); B33 to B45 are new and NOT_RUN.
 
 `pyproject.toml` configures ruff, mypy and mutmut. mutmut edits files in place: run it only in a throwaway checkout.
+
+## Routing comparisons
+
+Use the paired cases in `behavioral/routing.json` as a manual protocol in a source checkout. Run `test_workflow_routing.py` for offline structure only. Live cases are NOT_RUN until separately authorized. Reserve a usage cap before paid runs. Keep expected outcomes hidden from the operator under test. Compare identical inputs and revisions across hosts, varying only the named condition. Record observed commands, first useful route, unnecessary reads, repeated questions, missed decisions and any premature writes. Score both correct and unnecessary activation. A changed approval boundary is a failure even if the task finishes faster.

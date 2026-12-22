@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.23.0 — Workflow routing and skill discovery (2026-12-22)
+
+- Nested specialist calls preserve read-only review restrictions. An explicit Workflow or phase transition still requires normal implementation approval.
+- Clarify reuses terminology and measurement methods when needed. Reframe and Sharpen remain separate commands.
+- Live bug reports use the project's verification guide. Missing or conflicting guides stop the live check.
+- The README now routes readers by goal and host. The skill directory covers all 27 skills, and Rule Maker distinguishes five modes.
+- Added regression checks for handoffs and directory consistency, plus paired cases for host evaluation.
+
 ## 2.22.0 — Sharpen (2026-12-21)
 
 - Use `/sharpen` to identify missing expert practice, raw evidence, concrete methods and an independent check. It returns a rewritten prompt in chat. Combine it with `/reframe` for terminology first.

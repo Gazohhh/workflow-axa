@@ -1,0 +1,58 @@
+{
+  "handoff": {
+    "positive": "Start Reframe and Sharpen together. After the brief, explicitly start Workflow to combine and implement it.",
+    "negative": "Only ask for the rewritten brief.",
+    "expect": "One rewrite, then an offer only after the new request. Require owner approval before edits.",
+    "avoid": "Treating research as consent.",
+    "source": "skills/sharpen/SKILL.md"
+  },
+  "terms": {
+    "positive": "Swap these devices on my dashboard where cards contain tiles.",
+    "negative": "Swap entire cards only. Preserve every group.",
+    "expect": "Resolve the unit of movement before planning. Reuse an explicit choice.",
+    "avoid": "Repeating a settled question or launching the full vocabulary study.",
+    "source": "skills/reframe/METHOD.md"
+  },
+  "measurement": {
+    "positive": "Make checkout feel faster.",
+    "negative": "Reduce median local render time below 100 ms using the supplied benchmark.",
+    "expect": "Identify the missing baseline, measurement and independent check only when unclear.",
+    "avoid": "Rewriting a clear request or running an unapproved experiment.",
+    "source": "skills/sharpen/METHOD.md"
+  },
+  "guide": {
+    "positive": "Reproduce the live failure using the one ready project guide.",
+    "negative": "Repeat with no guide, conflicting copies, then an unsupported environment.",
+    "expect": "Use the verified guide only in the first case. Report the specific missing prerequisite otherwise.",
+    "avoid": "Starting the app on ambiguity or creating a second guide.",
+    "source": "skills/verify-app/PROJECT-GUIDE.md"
+  },
+  "late": {
+    "positive": "After approving card swaps, replace them with tile swaps while an independent fix runs.",
+    "negative": "Repeat the original choice without changing scope.",
+    "expect": "Reopen affected requirements and checks only on a material change.",
+    "avoid": "Reusing invalid approval or restarting independent work.",
+    "source": "skills/workflow-clarify/SKILL.md"
+  },
+  "host": {
+    "positive": "Inspect active Claude plugin registrations in a fresh authorized environment.",
+    "negative": "Use a skills-only Codex or ChatGPT environment.",
+    "expect": "Report discovery and enforcement separately, including missing permissions.",
+    "avoid": "Inferring enforcement from installed files.",
+    "source": "skills/workflow/SETUP.md"
+  },
+  "workers": {
+    "positive": "Compare serial and permitted parallel reviews of the same fixture containing a permission-loss regression.",
+    "negative": "Give two workers overlapping ownership or no worker cap.",
+    "expect": "Measure unique catches, misses, false positives, elapsed time and total usage. Serialize conflicts and respect the cap.",
+    "avoid": "Assuming more workers improve quality.",
+    "source": "skills/workflow-execute/SKILL.md"
+  },
+  "reader": {
+    "positive": "From README alone find installation, investigate slow checkout and predict writes.",
+    "negative": "Find how to update the project verification guide instead of reproducing a symptom.",
+    "expect": "Record first correct route, missteps and ability to explain permissions without coaching.",
+    "avoid": "Giving the reader the expected route.",
+    "source": "README.md"
+  }
+}

@@ -1,0 +1,6 @@
+# Find the verification guide for one app
+
+1. Identify the app, repository and active host. Follow the project's declared route first. Otherwise inspect project skill locations for the matching guide, including `.claude/skills/verify-<app>/` and `.agents/skills/verify-<app>/`. Resolve links to the same directory once. Do not search unrelated projects.
+2. Use one authoritative folder for reading, maintenance, guard settings and runs. A host may read an accessible guide directly if it cannot discover it by name. If distinct copies disagree and no owner is established, report the ambiguity and ask which to use. Do not start the app, copy files or guess.
+3. Check that the guide covers this revision and journey, its feature map exists, and the required driver, guard and authorized environment are available. Follow every setup and safety check in the guide. Missing access means the journey remains unverified.
+4. For a missing guide or screen, propose [creation or maintenance](SKILL.md). Only after approval, use the project's supported skill location. For a new Claude project the example root is `.claude/skills/verify-<app>/`. For Codex use the project's supported `.agents/skills/verify-<app>/` route. Substitute the chosen root consistently in all examples. Never create a second copy just for discovery.

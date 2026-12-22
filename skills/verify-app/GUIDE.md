@@ -1,5 +1,7 @@
 # Guide: adding screens and jobs
 
+Resolve the [project guide](PROJECT-GUIDE.md) first. All `.claude/skills/verify-<app>/` paths below are examples relative to the repository. Use the chosen guide directory throughout.
+
 Checking something in the running app has two layers. **Layer 1** is an app's verify skill (written by `verify-app`): it starts the app, drives its screens through the feature map, keeps the browser away from production with the guard, and captures evidence. **Layer 2** is a job: one kind of check with its own input, rules and outcome words, which uses layer 1 and nothing else. Part 1 adds screens to layer 1; part 2 adds a job.
 
 ## Part 1: add a screen to an app's map

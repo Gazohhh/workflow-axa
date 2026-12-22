@@ -29,6 +29,10 @@ Find related documents through the AGENTS.md index and `python -X utf8 -I ../rul
 
 Done when every journey's owner and callers are traced and related documents found, or the missing access is recorded.
 
+When a term could change the operation, use Reframe's method (`../reframe/METHOD.md`) before considering measurements. Skip it for clear terms. Reuse earlier findings from either method. Neither method starts its standalone command.
+
+When combining briefs, trace each accepted outcome to its source. Mark replaced decisions and keep proposals separate. For a late correction, reopen only affected requirements, dependencies and checks. Ask only about conflicts the evidence cannot resolve.
+
 If the outcome depends on an unresolved measurement or the evidence needed to judge success is unclear, read `../sharpen/METHOD.md` and apply the Sharpen method before grilling. Skip this for routine fixes and tasks with clear checks. Reuse any existing Sharpen findings. Fold the four findings into FINDINGS and the rewritten goal and proposed checks into the agreement. Do not invoke the standalone command, run experiments here or add an approval round. Leave unresolved owner choices for grilling.
 
 ## 2. Grill

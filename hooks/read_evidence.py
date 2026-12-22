@@ -60,15 +60,30 @@ def phase_reads_table() -> tuple[dict, set]:
     return READS, set(UI)
 
 
-TYPED_SKILL = re.compile(r'<command-name>\s*/([\w:-]+)\s*</command-name>|^\s*/([\w:-]+)(?:\s|$)')
+TYPED_SKILL = re.compile(r'^[ ]{0,3}(?:<command-name>\s*/([\w:-]+)\s*</command-name>|/([\w:-]+)(?:\s|$))')
+FENCE = re.compile(r'^[ ]{0,3}(`{3,}|~{3,})')
 ROUTE_LINE = re.compile(r'^[ \t>*_`]*(?:Route:\s*(Inspect)\b|(Recipe|Playbook):)', re.M | re.I)
 
 
 def typed_skill(text: str) -> str | None:
     """The package skill a typed owner message starts (`/spar`, `/workflow-axa:plan-review`, the host's
     <command-name> form), or None."""
-    found = TYPED_SKILL.search(text)
-    return own_skill((found.group(1) or found.group(2)).lstrip('/')) if found else None
+    fence = ""
+    for line in text.splitlines():
+        if fence:
+            if line.strip().rstrip(fence[0]) == "" and len(line.strip()) >= len(fence):
+                fence = ""
+            continue
+        marker = FENCE.match(line)
+        if marker:
+            fence = marker[1]
+            continue
+        found = TYPED_SKILL.match(line)
+        if found:
+            name = own_skill(found[1] or found[2])
+            if name is not None:
+                return name
+    return None
 
 
 READ_VERB = re.compile(r"^\s*(?:cat|type|get-content|gc|more|less|bat)\b", re.I)
@@ -221,6 +236,15 @@ def scan_reads(path: Path, entry_required: bool = True) -> dict:
     # messages seen when it happened (`owner`), for the read-only skill and Inspect checks (approval.read_only_problem).
     owner = 0
     skill, skill_at = None, -1
+    consulted: dict[str, int] = {}
+
+    def activate(name: str) -> None:
+        nonlocal skill, skill_at
+        skill, skill_at = name, owner
+        if name == 'workflow' or name in _transcript.PHASES:
+            consulted.clear()
+        consulted[name] = owner
+
     route, route_at = None, -1
     for entry in _transcript.json_entries(path.read_text(encoding="utf-8", errors="replace")):
         content = (entry.get("message") or {}).get("content")
@@ -238,7 +262,7 @@ def scan_reads(path: Path, entry_required: bool = True) -> dict:
             owner += 1
             started = typed_skill(said)
             if started:
-                skill, skill_at = started, owner
+                activate(started)
         if entry.get("type") == "user":
             for result in content if isinstance(content, list) else []:
                 if not isinstance(result, dict) or result.get('type') != 'tool_result':
@@ -278,7 +302,7 @@ def scan_reads(path: Path, entry_required: bool = True) -> dict:
                 if called is not None and called in reads:
                     loaded.add(called)
                 if called:
-                    skill, skill_at = called, owner
+                    activate(called)
             # E5: the router's fallback, "or read its SKILL.md in full", loads the phase too. For the Stop hook only
             # in a session that already started a workflow or wrote a task record (H2).
             loads = block.get("name") == "Read" and (not entry_required or (entered and _transcript.package_skill_read(data)))
@@ -310,6 +334,7 @@ def scan_reads(path: Path, entry_required: bool = True) -> dict:
                 inputs.append(read)  # legacy ID-less transcripts: best-effort call evidence only
     return {'loaded': loaded, 'inputs': inputs, 'complete': complete, 'visible': visible, 'tdd': tdd, 'code': code,
             'entered': entered, 'session': session or entered,
+            'consulted': {name: owner - turn for name, turn in consulted.items()},
             'skill': skill, 'skill_turns': owner - skill_at if skill else None,
             'inspect': route == 'inspect' and route_at == owner}
 

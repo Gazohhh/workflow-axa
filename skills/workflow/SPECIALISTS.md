@@ -9,6 +9,8 @@ Separate skills in this package (plugin names `workflow-axa:<name>`). Phases loa
 | When | Read | Used by |
 |---|---|---|
 | Every new substantive goal or material change; any new consequential choice | `grilling` (`../grilling/SKILL.md`) | `workflow-clarify` step 2 |
+| A reported symptom needs proof in the running app | Reproduce Bug (`../reproduce-bug/SKILL.md`) with the app's ready guide | bug investigation before diagnosis |
+| The project needs a verification guide or a missing journey | Verify App (`../verify-app/SKILL.md`) | propose setup or maintenance separately before writing |
 | Test-first work at an agreed seam | `tdd` (`../tdd/SKILL.md`) | `workflow-execute` step 4 |
 | Reviewing code changes (Standards and Spec, kept separate) | `code-review` (`../code-review/SKILL.md`) | `workflow-execute` steps 6 and whole-feature review |
 | Writing or reviewing skills and agent instructions | `writing-for-agents` (`../writing-for-agents/SKILL.md`) | reviews of instruction changes |

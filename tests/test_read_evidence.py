@@ -27,6 +27,16 @@ class ReadEvidenceTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.path = Path(tmp.name) / 'session.jsonl'
 
+    def test_read_only_transition_in_both_modes(self):
+        for required in (True, False):
+            rows = []
+            for content, expected in [('/sharpen explain', 'sharpen'), ('> /workflow fix', 'sharpen'),
+                                      ('Thanks.\n/workflow fix', 'workflow'), ('/reframe terms', 'reframe'),
+                                      ('/tmp\n/workflow fix', 'workflow')]:
+                rows.append(json.dumps({'type': 'user', 'message': {'content': content}}))
+                self.path.write_text('\n'.join(rows), encoding='utf-8')
+                self.assertEqual(evidence.scan_reads(self.path, required)['skill'], expected)
+
     def missing(self, tool='Bash', result='guide text', error=False, extra=None, result_id='read-1', **data):
         call = {'type': 'tool_use', 'id': 'read-1', 'name': tool, 'input': data}
         rows = [

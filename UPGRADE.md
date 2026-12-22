@@ -1,4 +1,12 @@
-# Upgrade to workflow-axa 2.22.0
+# Upgrade to workflow-axa 2.23.0
+
+## Upgrade to 2.23.0
+
+Replace the complete Claude plugin or all 27 Codex skill folders together. Keep the matching package helpers available as described in [setup](skills/workflow/SETUP.md). Start a fresh session and check the active copy. Existing task records and settings need no migration.
+
+To move from a read-only review to implementation, explicitly start Workflow or the appropriate phase. Reading a guide alone keeps the review active. The usual approval requirements still apply.
+
+See the [skill directory](skills/workflow/SKILLS.md) for examples and the [Rule Maker modes](skills/rule-maker/SKILL.md) for setup and diagnosis.
 
 ## Upgrade to 2.22.0
 
@@ -525,3 +533,16 @@ Install `rule-maker` and `ui-design` with the existing six skills (eight total i
 Install local ui-design together with the other package skills. It uses the central rule-maker design.md; do not copy that policy into projects or install an external design skill. Verify the route with an ordinary UI request, a backend negative case and an existing report generation. Check the real host registry and global reference, not files alone. No auto-creation of a UI kit/preview, no guessed kit approval and no repeat interview for a valid resumed mode. Update the project routing block only through an approved merge when necessary.
 
 For the optional UI screen-flow report extension, install the entire codebase-map folder including screen_flow.py and ui-review assets. Existing global shared-rule references remain valid at the same path. Plain application UI requests still route through shared design.md → ui-design, not directly to a report prototype. Confirm live invocation separately; files on disk do not prove execution.
+
+## Older command names
+
+**Renamed skills (2.9.0).** No redirect skills are kept; use the new names:
+
+| Old name | Now |
+|---|---|
+| `task-status` | `resume` (status mode) |
+| `resume-task` | `resume` (continue mode; also `handoff`) |
+| `workflow-doctor` | `rule-maker`, diagnose mode |
+| `implement-spec` | `workflow-execute` (the copy is archived in `docs/archive/skills/`) |
+| `retro` | manual retrospective of selected sessions with a counts-only reader. The older export tool stays in the source checkout |
+| `simple-english` | reference text `skills/workflow/SIMPLE-ENGLISH.md` for Strict mode and CHECK requests; its plain-writing rules now live in `skills/workflow/WRITING.md` |

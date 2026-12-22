@@ -59,13 +59,13 @@ Name the actual gaps and practical consequences rather than a generic disclaimer
 
 *Skip for this task* records a limited exception: in the existing task/checkpoint or, for a no-file request, the current conversation: the owner's answer, the exact named gaps it waives, the task and its root/worktree, and that it ends with the task. Existing project rules, protections, ownership and approved commands stay binding. Silence, "looks good" or an earlier approval is not a skip. Delivery names the actual gaps (for example "verification commands were not established"), not a generic "no rules". Also record: reason, exact omitted requirements, intended root/worktree, task, operations, affected paths, applicable rule versions and an explicit expiry, in the user's words, that says whether later revisions are covered ("this task folder, all revisions" or "revision rN only"). No separate waiver report or permanent global opt-out.
 
-Noninteractive runs without a valid recorded decision return a blocker; no automatic yes. When the owner chooses *Skip for this task*, or you resume a task with a recorded exception, read READINESS-CASES.md "What an exception can cover" before you rely on it.
+Noninteractive runs without a valid recorded decision return a blocker; no automatic yes. When the owner chooses *Skip for this task*, or you resume a task with a recorded exception, read [READINESS-CASES.md](../READINESS-CASES.md) "What an exception can cover" before you rely on it.
 
 ## 5. Recheck where assumptions can change
 
 Revalidate after root/worktree/branch, host/profile, relevant package/rule content, scope/ownership, trust, tools or approval changes; after compaction/resume; before delegation and before dependent writes. Check only affected inputs; do not run a full rules audit after every line edit. New/removed scoped rule files also invalidate the old assessment. A shared update requiring different approved behavior pauses that affected work; harmless wording changes do not reopen all decisions.
 
-When you delegate, read READINESS-CASES.md "Workers" for what to pass them. Other entry points (`plan-review`, `codebase-map`, tests or direct specialist use) must not become a way around blocked application work.
+When you delegate, read [READINESS-CASES.md](../READINESS-CASES.md) "Workers" for what to pass them. Other entry points (`plan-review`, `codebase-map`, tests or direct specialist use) must not become a way around blocked application work.
 
 ## 6. Evidence and limits
 
@@ -73,4 +73,4 @@ Use one compact existing checkpoint: `Rules: READY / sources / scope / checked r
 
 A missing tool or check follows the workflow's named fallbacks; only the conditions in FALLBACKS.md "What may pause work" pause the dependent action. Never promise complete scenario enumeration or error-free agents.
 
-A readiness assessment covers its named next-task scope only. When a full rules audit is requested, or you change the readiness checks themselves, read READINESS-CASES.md "Audits and acceptance".
+A readiness assessment covers its named next-task scope only. When a full rules audit is requested, or you change the readiness checks themselves, read [READINESS-CASES.md](../READINESS-CASES.md) "Audits and acceptance".

@@ -6,6 +6,8 @@ Setup needs explicit permission. Ordinary tasks do not install, update or replac
 
 Choose one installation route per host. The Claude plugin includes `hooks/hooks.json`; a standalone skills copy does not install those hooks. Codex uses the shared instructions and skills but this package ships no equivalent Codex hook enforcement. Do not claim identical protection.
 
+For Codex, expose the matching skill folders through the host's supported skill location. Keep a complete package root with sibling `skills/` and `hooks/` for helpers such as `record.py offer create`, which imports the agreement parser. If a standalone copy cannot find that parser, run the matching helper from the verified full package. Do not copy individual hooks into global settings. Confirm discovery in a fresh session separately from enforcement.
+
 For a candidate, prefer an isolated source copy and a temporary Claude `--plugin-dir` session after checking the installed CLI's help. Keep the current installation as baseline. Do not install the candidate globally merely to test it. A full source bundle includes tests/tools; the smaller installable ZIP does not. Use the source bundle for this validation, then install only after the pilot is accepted.
 
 Bundled specialists are pinned in the package. Do not additionally install duplicate copies of grilling, tdd, code-review or the other bundled names. `SPECIALISTS.md` owns the routes and names the optional external specialists. A missing optional dependency blocks only its dependent work. Do not fetch it automatically.

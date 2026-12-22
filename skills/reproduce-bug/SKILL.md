@@ -5,6 +5,8 @@ description: "Reproduce a bug report in the running app through its verify skill
 
 # Reproduce bug
 
+Resolve the project guide (`../verify-app/PROJECT-GUIDE.md`) first. All `.claude/skills/verify-<app>/` paths below are examples relative to the repository. Use the chosen guide directory throughout.
+
 Prove a reported bug in the real app before anyone reads code, or prove that a fix removes it. This is a job on top of the app's verify skill (`.claude/skills/verify-<app>/`, written by `verify-app`): every action goes through that skill, its feature map and its guard. This skill never changes the app's code, its settings or its data outside what the verify skill allows, and it proposes no change; it reports what the running app does.
 
 ## 1. Read the report

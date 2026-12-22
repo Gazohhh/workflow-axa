@@ -1,0 +1,60 @@
+{
+  "behaviour": "Make Workflow easier to navigate and preserve review boundaries when changing skills.",
+  "requirements": {
+    "R1": "Keep reviews read-only across nested specialists and recognize explicit Workflow transitions without granting consent.",
+    "R2": "Keep Reframe and Sharpen independent. Reuse relevant reasoning and accepted decisions during clarification.",
+    "R3": "Route live bugs through available project guides and distinguish setup from reproduction across hosts.",
+    "R4": "Reorganize the README by intent and explain all 27 skills, installation and host limits.",
+    "R5": "Unify Rule Maker modes and simplify navigation while preserving checks and conditional guidance.",
+    "R6": "Add regression cases for handoffs, late requirements, host differences and worker coordination."
+  },
+  "paths": [
+    "README.md",
+    "UPGRADE.md",
+    "CONTEXT.md",
+    "docs/SKILLS.md",
+    "docs/ARCHITECTURE.md",
+    "docs/RULE-CONTRACTS.md",
+    "docs/EVALUATION.md",
+    "hooks/read_evidence.py",
+    "hooks/lib/transcript.py",
+    "hooks/approval.py",
+    "skills/workflow/*.md",
+    "skills/workflow/flows/bug.md",
+    "skills/workflow/flows/INDEX.md",
+    "skills/workflow-*/SKILL.md",
+    "skills/reframe/*.md",
+    "skills/sharpen/*.md",
+    "skills/plan-review/SKILL.md",
+    "skills/rule-maker/*.md",
+    "skills/rule-maker/rules/READINESS.md",
+    "skills/rule-maker/rules/version.json",
+    "skills/verify-app/*.md",
+    "skills/verify-app/guard/README.md",
+    "skills/reproduce-bug/*.md",
+    "skills/ui-design/KIT.md",
+    "tools/validate.py",
+    "tests/README.md",
+    "tests/behavioral/",
+    "tests/test_workflow_routing.py",
+    "tests/test_read_evidence.py",
+    "tests/test_rule_enforcement.py",
+    "tests/test_owned_skills.py",
+    "tests/test_verify_skills.py",
+    "tests/test_flows.py",
+    "tests/test_docs_consistency.py",
+    "tests/test_rules.py",
+    ".artifacts/2026-12-22-workflow-routing/"
+  ],
+  "operations": [],
+  "conditions": [
+    "Develop and test hooks in an isolated candidate before copying verified changes into the source checkout. Preserve existing approval checks, licenses and renderer."
+  ],
+  "exclusions": [
+    "No installation, live sessions, paid evaluations, deletion, commits or publication."
+  ],
+  "checks": [
+    "Replay nested, quoted and multiline commands with and without approval. Check guide selection, decision reuse, README coverage and rule links.",
+    "Run focused regressions, validator and full offline suite (about 4 minutes for shared hook and routing changes)."
+  ]
+}

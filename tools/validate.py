@@ -709,6 +709,32 @@ def static_check_errors(root: Path) -> list[str]:
     return errors
 
 
+def directory_errors(root: Path, names: list[str]) -> list[str]:
+    path = root / "skills/workflow/SKILLS.md"
+    if not path.is_file():
+        return ["Missing skill directory: skills/workflow/SKILLS.md"]
+    rows = [line.strip("|").split("|") for line in path.read_text(encoding="utf-8").splitlines()
+            if line.startswith("| `")]
+    entries = [row[0].strip().strip("`") for row in rows]
+    if sorted(entries) != sorted(names):
+        missing = sorted(set(names) - set(entries))
+        extra = sorted(set(entries) - set(names))
+        duplicates = sorted({name for name in entries if entries.count(name) > 1})
+        return [f"Skill directory states {len(entries)} skills but must list each registered skill exactly once. "
+                f"Missing {missing}, unregistered {extra}, duplicate {duplicates}."]
+    errors = []
+    for name, row in zip(entries, rows):
+        source = root / "skills" / name / "SKILL.md"
+        if not source.is_file():
+            errors.append(f"{name}: missing skill entry point")
+            continue
+        header = source.read_text(encoding="utf-8").split("\n---\n", 1)[0]
+        mode = "Explicit" if "disable-model-invocation: true" in header else "Automatic"
+        if len(row) != 6 or not all(cell.strip() for cell in row) or row[1].strip() != mode:
+            errors.append(f"{name}: check skill directory start mode, use, example, result and next step.")
+    return errors
+
+
 def validate_package(root: Path) -> list[str]:
     errors: list[str] = []
     root = root.resolve()
@@ -770,6 +796,7 @@ def validate_package(root: Path) -> list[str]:
     except (OSError, ValueError, TypeError, AttributeError) as exc:
         errors.append(f"Shared rules manifest error: {exc}")
 
+    errors.extend(directory_errors(root, list(skill_names)))
     expected_skills = {root / f"skills/{name}/SKILL.md" for name in skill_names}
     if set((root / "skills").rglob("SKILL.md")) != expected_skills:
         errors.append(f"Exactly the {len(skill_names)} SKILL.md files plugin.json registers are required.")

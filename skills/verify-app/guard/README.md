@@ -1,5 +1,7 @@
 # The guard
 
+Resolve the [project guide](../PROJECT-GUIDE.md) first. All `.claude/skills/verify-<app>/` paths below are examples relative to the repository. Use the chosen guide directory throughout.
+
 The guard keeps every verify run away from production. It is a Playwright test fixture plus a config: journeys import `test` and `expect` from `guard.ts`, never from `@playwright/test`, and run only with this folder's `playwright.config.ts`.
 
 ## What it does

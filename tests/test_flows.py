@@ -67,7 +67,7 @@ class FlowIndexTests(unittest.TestCase):
         root = self.candidate()
         path = root / "skills/workflow/flows/bug.md"
         text = path.read_text(encoding="utf-8")
-        path.write_text(text.replace("uses: [blast-radius, tdd, code-review, grilling]", "uses: [tdd, diagnosing-bugs]"), encoding="utf-8")
+        path.write_text(text.replace("uses: [reproduce-bug, verify-app, blast-radius, tdd, code-review, grilling]", "uses: [tdd, diagnosing-bugs]"), encoding="utf-8")
         self.assertTrue(any("'diagnosing-bugs'" in e for e in self.errors(root)))
         path.write_text(text.replace("approval-exceptions: none", "approval-exceptions: none\nsignals: wrong result"),
                         encoding="utf-8")

@@ -1,6 +1,6 @@
 ---
 name: bug
-uses: [blast-radius, tdd, code-review, grilling]
+uses: [reproduce-bug, verify-app, blast-radius, tdd, code-review, grilling]
 fallbacks: [Static diagnosis, Direct check]
 approval-exceptions: none
 ---
@@ -8,6 +8,8 @@ approval-exceptions: none
 # Bug
 
 Find the first place the system goes wrong, prove it, and fix it there.
+
+For a reported symptom in the running app, first resolve the project guide (`../../verify-app/PROJECT-GUIDE.md`). With a ready guide, use Reproduce Bug (`../../reproduce-bug/SKILL.md`) before code diagnosis. Without one, offer Verify App (`../../verify-app/SKILL.md`) setup or maintenance separately. Continue safe independent investigation and label the live result unverified. For a unit failure use the shortest local check.
 
 1. **Reproduce** the failure with the shortest feedback loop: a test, a script or a request. Run a probe before approval only when every condition of the standing diagnostic allowance (`../../rule-maker/rules/OPERATIONS.md`) holds; anything else, such as instrumenting the real app, goes into the plan. No reproduction: record Static diagnosis and what stays unproven.
 2. **Settle the expected result** through `grilling` when it is unclear or owned by someone else; never infer it from the current code.

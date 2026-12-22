@@ -138,3 +138,7 @@ README.md points here for both.
 
 - The read-only install checks compare files on disk. They do not show that a host loads the package. The rule-maker list above gives the details.
 - The results in VALIDATION.md cover observed tooling only. They do not establish live Claude or Codex compliance or the use of a real project kit. A prepared fresh-run project stays `NOT_RUN` (see "Prepare brand-new installs and projects").
+
+## Routing comparisons
+
+Use the paired cases in `../tests/behavioral/routing.json` as a manual protocol in a source checkout. Run `test_workflow_routing.py` for offline structure only. Live cases are NOT_RUN until separately authorized. Reserve a usage cap before paid runs. Keep expected outcomes hidden from the operator under test. Compare identical inputs and revisions across hosts, varying only the named condition. Record observed commands, first useful route, unnecessary reads, repeated questions, missed decisions and any premature writes. Score both correct and unnecessary activation. A changed approval boundary is a failure even if the task finishes faster.

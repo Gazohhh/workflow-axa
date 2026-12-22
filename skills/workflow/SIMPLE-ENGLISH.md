@@ -14,7 +14,7 @@ For an error message, a runbook, an incident report, release notes, a commit mes
 
 ## References
 
-- `simple-english/rule-catalog.md`: the 53 rules of Issue 9 with software examples, for CHECK mode
-- `simple-english/strict-vocabulary.md`: the dictionary discipline for Strict mode
-- `simple-english/word-swaps.md`: a map from overused words to plain ones
-- `simple-english/use-cases.md`: the mode and the pattern for error messages, runbooks, incident reports, release notes, commits, agent prompts, UI copy, and translation prep
+- [`simple-english/rule-catalog.md`](simple-english/rule-catalog.md): the 53 rules of Issue 9 with software examples, for CHECK mode
+- [`simple-english/strict-vocabulary.md`](simple-english/strict-vocabulary.md): the dictionary discipline for Strict mode
+- [`simple-english/word-swaps.md`](simple-english/word-swaps.md): a map from overused words to plain ones
+- [`simple-english/use-cases.md`](simple-english/use-cases.md): the mode and the pattern for error messages, runbooks, incident reports, release notes, commits, agent prompts, UI copy, and translation prep

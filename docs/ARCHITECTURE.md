@@ -6,7 +6,9 @@ The purpose is to turn a software request into understood behavior, a visible pl
 
 The router selects one playbook. Clarify asks consequential questions together. Specify binds stable requirement IDs and any worker cap to the offer. Execute computes eligible tickets, reserves exact resources, dispatches workers through the host and checks the integrated result. The coordinator alone writes shared records. Deliver reconciles evidence. Keep serial work available without delegation.
 
-Blast Radius owns impact analysis for direct inspection, planning and diff review. Only explicit requests start Reframe, Retro or Formal Verify. The last of these has separate create, check and maintain modes. Verify App owns live journeys. Formal results never substitute for those journeys.
+Blast Radius owns impact analysis for direct inspection, planning and diff review. Only explicit requests start Reframe, Sharpen, Retro or Formal Verify. The last of these has separate create, check and maintain modes. Verify App creates or maintains the project guide. Reproduce Bug uses it for a live symptom. [Choose a skill](../skills/workflow/SKILLS.md) by intent.
+
+Clarify can use the terminology and measurement methods independently without starting their standalone commands. Reuse earlier decisions and bring only unresolved choices to Grilling. A nested consultation preserves the review boundary. A change request needs an explicit Workflow transition and the usual approval. Formal results never substitute for those journeys.
 
 ## What happens when you ask
 

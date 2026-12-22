@@ -5,6 +5,8 @@ description: "Use for any request to change, move or delete code or files in a r
 
 # Workflow
 
+For examples and permissions, see the [skill directory](SKILLS.md).
+
 Route by intent and authority. **Pick the playbook (§3), then invoke the phase skill §4 selects for changes; inspection stays read-only.** Ask readiness blockers first, then §2's identity question and §3's classification question only when they are needed; behaviour questions belong to `workflow-clarify`. Write for someone new to the project ([WRITING.md](WRITING.md)).
 
 ## 1. Check rules readiness
@@ -34,6 +36,8 @@ When something a playbook needs is missing, use [FALLBACKS.md](FALLBACKS.md).
 
 ## 4. Route to the phase
 
+For a live symptom without a fix request, Inspect skips playbooks. Resolve the project guide (`../verify-app/PROJECT-GUIDE.md`) and use Reproduce Bug (`../reproduce-bug/SKILL.md`) only within the allowed diagnostic scope. If evidence capture needs more authority or a guide is missing, report the gap. Offer setup separately and make no application edits.
+
 Inspect with read-only tools and relevant available specialists: `code-review`, `codebase-map` (cold-reader check), `domain-modeling`, `resume` (status), `research`, `diagnosing-bugs`. Report evidence and uncertainty, then stop. Otherwise read the checkpoint Agreement and its Offer (an `Approval (gate two):` line instead: VISUAL-REVIEW.md "Legacy approval recovery"). Take the first matching row:
 
 | Task state | Next skill | Permission |
@@ -45,6 +49,8 @@ Inspect with read-only tools and relevant available specialists: `code-review`, 
 | Approved ready ticket, or explicit continuation after Resume recheck | `workflow-execute` | Only the approved scope |
 | Delivery recorded | Report it | No new work |
 
+
+After a read-only skill, start Workflow or the intended phase explicitly by command or Skill call when the owner requests a change. Reading instructions alone cannot end review. This transition grants no approval.
 
 Invoke with the skill tool (`workflow-axa:<name>`) or read its SKILL.md whole. The table routes; it does not replace a phase. Missing skills block only their phase.
 
