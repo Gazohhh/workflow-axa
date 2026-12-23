@@ -8,9 +8,13 @@ To move from a read-only review to implementation, explicitly start Workflow or 
 
 See the [skill directory](skills/workflow/SKILLS.md) for examples and the [Rule Maker modes](skills/rule-maker/SKILL.md) for setup and diagnosis.
 
+## Unreleased: optional tracking
+
+No task, global rules or settings migration is required, and tracking stays off until you connect it. To use it, start a fresh session (the hook file `hooks/hooks.json` gains UserPromptSubmit, Stop, SessionStart and SessionEnd entries for `tracker.py`), set `CLOCKIFY_API_KEY`, `WORKFLOW_AXA_SALT_URL` and `WORKFLOW_AXA_SALT_TOKEN` yourself at operating-system level, then run `/workflow-axa:track`. It prints the `settings.py tracking …` commands for you to run in your own terminal. To roll back, remove the `tracking` part from `~/.workflow-axa/settings.json` or set both services to `off`.
+
 ## Upgrade to 2.22.0
 
-Replace the complete Claude plugin or all 27 skill folders together. Keep `sharpen` beside `workflow-clarify` so Clarify can read the shared method. Start a fresh session. No task, global rules or settings migration is required.
+Replace the complete Claude plugin or all 28 skill folders together. Keep `sharpen` beside `workflow-clarify` so Clarify can read the shared method. Start a fresh session. No task, global rules or settings migration is required.
 
 ## Upgrade to 2.21.0
 

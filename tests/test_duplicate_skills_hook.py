@@ -428,19 +428,23 @@ class DuplicateSkillsHookTests(unittest.TestCase):
                        "[Dd]elete|[Aa]pply|[Uu]pdate|[Ii]mport|[Ee]xecute|[Mm]anage).*", 'approval.py"'),
         ("PostToolUse", "Bash|PowerShell|Read|Edit|Write|MultiEdit|AskUserQuestion", 'phase_gate.py" --hook-protocol=1'),
         ("UserPromptSubmit", None, 'phase_gate.py" --hook-protocol=1'),
+        ("UserPromptSubmit", None, 'tracker.py"'),
+        ("Stop", None, 'tracker.py"'),
+        ("SessionStart", None, 'tracker.py"'),
+        ("SessionEnd", None, 'tracker.py"'),
     ]  # T20: truncated_read, phase_reads and the plain_reply Stop hook are gone
 
     @staticmethod
     def other_hooks(hooks):
         prefix = 'python -X utf8 -I "${CLAUDE_PLUGIN_ROOT}/hooks/'
-        events = ("PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SessionStart")
+        events = ("PreToolUse", "PostToolUse", "UserPromptSubmit", "Stop", "SessionStart", "SessionEnd")
         found = []
         for event in events:
             for entry in hooks.get(event, []):
                 for hook in entry["hooks"]:
                     if "duplicate_skills.py" in hook["command"]:
                         continue
-                    timeout = 20 if "approval.py" in hook["command"] else 5  # T17: its legacy route runs phase_gate
+                    timeout = 20 if "approval.py" in hook["command"] else 15 if "tracker.py" in hook["command"] else 5  # T17: its legacy route runs phase_gate
                     if hook.get("type") != "command" or hook.get("timeout") != timeout or not hook["command"].startswith(prefix):
                         found.append((event, entry.get("matcher"), hook))
                     else:

@@ -1,0 +1,101 @@
+{
+  "schema": 1,
+  "presentation_format": 5,
+  "id": 3,
+  "task": "2026-12-21-auto-time-and-task-logging",
+  "created": "2026-12-21T12:51:54+00:00",
+  "canonical": {
+    "behaviour": "Build the optional Clockify and Salt tracker inside workflow-axa as agreed in agreement 2 (tickets T1 to T10). With nothing connected it does nothing. When connected, a hook keeps one Clockify timer and moves the task's Salt card with the task's phase, writing at once in auto mode and only after you approve the task's offer in ask mode. Setup, the owner-only settings, a session reminder, a recap and the documents are included. Work happens on a new branch, nothing is installed into a live session, and nothing is committed. Added: Two more test files. tests/test_ui_design.py pins the number of registered skills at 27, and the new `track` skill makes it 28, so that one number changes. tests/test_owned_skills.py was edited by mistake during T6 (one name added to a set it does not need); the edit is undone. Nothing else changes. The owner was asked whether to build the whole-feature review.html for this small addition and chose to see the offer again instead, so no report is built.",
+    "paths": [
+      ".artifacts/2026-12-21-auto-time-and-task-logging/",
+      ".claude-plugin/plugin.json",
+      "CHANGELOG.md",
+      "CONTEXT.md",
+      "README.md",
+      "UPGRADE.md",
+      "docs/ARCHITECTURE.md",
+      "docs/RULE-CONTRACTS.md",
+      "hooks/approval.py",
+      "hooks/hooks.json",
+      "hooks/tracker.py",
+      "hooks/tracker_lib/",
+      "skills/track/",
+      "skills/workflow-specify/SKILL.md",
+      "skills/workflow/scripts/hook_health.py",
+      "skills/workflow/scripts/settings.py",
+      "tests/README.md",
+      "tests/test_duplicate_skills_hook.py",
+      "tests/test_hook_health.py",
+      "tests/test_owned_skills.py",
+      "tests/test_package_contract.py",
+      "tests/test_settings.py",
+      "tests/test_tracker_ask.py",
+      "tests/test_tracker_check.py",
+      "tests/test_tracker_clockify.py",
+      "tests/test_tracker_match.py",
+      "tests/test_tracker_modes.py",
+      "tests/test_tracker_process.py",
+      "tests/test_tracker_reminder.py",
+      "tests/test_tracker_report.py",
+      "tests/test_tracker_salt.py",
+      "tests/test_tracking_settings.py",
+      "tests/test_ui_design.py",
+      "tools/validate.py"
+    ],
+    "operations": [
+      "git switch"
+    ],
+    "delegable_paths": [],
+    "delegable_operations": [],
+    "exclusions": [
+      "No commit, push, merge, stash, version bump or release. You commit.",
+      "No installation into the plugin cache, global settings or a live session; no dependency install; no real Clockify or Salt write.",
+      "No overlapping per-task Clockify entries, no model-driven Salt updates, no other trackers.",
+      "hooks/approval.py: only two data entries (an owner-only command pattern and one protected folder); no other line.",
+      "hooks/phase_gate.py, VALIDATION.md and other hooks are not changed."
+    ],
+    "conditions": [
+      "Branch feature/auto-time-and-task-logging is made from the clean main with git switch -c.",
+      "Each hook change is tested as the host starts it (python -X utf8 -I, JSON on stdin, WORKFLOW_AXA_HOME in a temporary folder).",
+      "Live checks (a real Clockify call, the Salt schema read, a refusal in a real session) need your keys and your Yes first; until then they are recorded UNTESTED.",
+      "Pinned tools (ruff 0.8.4, mypy 1.13.0) are installed only with your permission; until then those checks are UNTESTED.",
+      "Tickets run one at a time in the order T1 to T10, stopping after any ticket when you say so."
+    ],
+    "checks": [
+      "At the end: python -X utf8 tools/run_shards.py and python -X utf8 tools/quick_check.py, and docs_check on the changed documents.",
+      "Focused unittest modules named in each ticket, then python -X utf8 tools/validate.py after every ticket.",
+      "mypy hooks and ruff check when the pinned tools are available."
+    ],
+    "parent": null,
+    "parent_provenance": null,
+    "requirements": {
+      "R1": "Clockify and Salt are optional and connected separately; an unconnected service is never contacted",
+      "R10": "The done-when line goes on the Salt card only",
+      "R11": "A session-start reminder shows current tasks and elapsed time",
+      "R12": "A morning brief and recap, scheduled only after your Yes",
+      "R13": "Failures never block a prompt; calls are time-limited; only its own timers are touched",
+      "R14": "Secrets stay in environment variables; entry descriptions hold the task name only",
+      "R15": "Existing hooks, offers and settings behave as before; the approval hook gains two data entries",
+      "R2": "Setup connects a service, checks it read-only and sets its modes and folder map",
+      "R3": "Task start gives a Clockify timer and a Salt card In Progress",
+      "R4": "Delivered, paused and cancelled tasks end the timer and move the card as agreed",
+      "R5": "Ask mode writes only after the task's offer is approved, with earlier time filled in afterwards",
+      "R6": "Sessions with no task are logged by folder, asking once in ask mode",
+      "R7": "Parallel runs: Salt one card per task; Clockify follow or single timer",
+      "R8": "The hook updates Salt over HTTPS with a personal token",
+      "R9": "Reuse a Salt card only on an exact title match"
+    }
+  },
+  "hash": "37469717e53a33c7",
+  "display": "",
+  "state": "superseded",
+  "presentation_decision": null,
+  "decision": {
+    "session": "c3fc99c4-71ae-4644-896a-cadd7a125617",
+    "turn": "326d4f88-5d4d-4eef-9686-635f709dd672",
+    "presentation": "e518338f-aebe-4ecd-bf4f-ac73b2cf02ab",
+    "recorded": "2026-12-21T13:04:09+00:00"
+  },
+  "supersedes": 2,
+  "superseded_by": 4
+}

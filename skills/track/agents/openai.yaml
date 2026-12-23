@@ -1,0 +1,5 @@
+interface:
+  display_name: "Track"
+  short_description: "Set up or check optional Clockify and Salt tracking on explicit /track only."
+policy:
+  allow_implicit_invocation: false

@@ -107,6 +107,12 @@ The order of steps for one kind of job (bug, feature, ui, refactor and so on), i
 **Fallback**:
 The named substitute when something a playbook needs is missing, from `skills/workflow/FALLBACKS.md`. The agent says it once, records it, and keeps going; only the conditions listed there pause work.
 
+**Tracker**:
+The optional hook that records the person's work time in Clockify and keeps one Salt card per task in step with the task. It does nothing until a service is connected. Its settings are the `tracking` part of the settings file; its keys live in environment variables only.
+
+**Tracking mode**:
+`ask` (the task's approved offer names `track clockify` or `track salt`, or the person answers the folder question) or `auto`. For Clockify, `follow` keeps one timer that switches to the task of the latest prompt and `single` keeps one timer named after every active task.
+
 ### Rules
 
 `docs/RULE-CONTRACTS.md` labels each main rule of a skill with one of these three kinds.

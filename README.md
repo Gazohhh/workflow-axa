@@ -2,7 +2,7 @@
 
 Use Workflow AXA to investigate a problem, agree on a change and check the result. Start with one request. Workflow brings in specialists when their methods help.
 
-[Install](#install-and-check) / [First request](#start-in-60-seconds) / [All 27 skills](skills/workflow/SKILLS.md) / [Recover work](#checking-hooks-and-recovering-interrupted-work) / [Upgrade](UPGRADE.md) / [Contribute](#checks-and-release-source-checkout)
+[Install](#install-and-check) / [First request](#start-in-60-seconds) / [All 28 skills](skills/workflow/SKILLS.md) / [Recover work](#checking-hooks-and-recovering-interrupted-work) / [Upgrade](UPGRADE.md) / [Contribute](#checks-and-release-source-checkout)
 
 ## Choose a starting point
 
@@ -80,7 +80,7 @@ A small addition to an approved offer is `record.py offer extend`: the revision 
 
 ## Package contents
 
-Full replacement package: **27 skills** (14 workflow-axa skills plus 13 that began as copies of other MIT projects and are now maintained here; the list is in `.claude-plugin/plugin.json`; credits in [VENDORED-SKILLS.md](VENDORED-SKILLS.md)), shared version-aware rules, rules-readiness, proactive grilling, approved flowchart reports, recoverable records and the artifact policy.
+Full replacement package: **28 skills** (15 workflow-axa skills plus 13 that began as copies of other MIT projects and are now maintained here; the list is in `.claude-plugin/plugin.json`; credits in [VENDORED-SKILLS.md](VENDORED-SKILLS.md)), shared version-aware rules, rules-readiness, proactive grilling, approved flowchart reports, recoverable records and the artifact policy.
 
 See the [skill directory](skills/workflow/SKILLS.md) for examples, permissions and next steps. [Older command names](UPGRADE.md#older-command-names) are listed in the upgrade guide.
 
@@ -107,9 +107,23 @@ Use the directory for standalone commands. These Claude plugin examples cover co
 /workflow-axa:spar <idea or decision> [quick|normal|thorough|N|until agreement <cap>] [<A> vs <B>] [keep a SPAR.md|conversation only]
 /workflow-axa:plan-review <task>
 /workflow-axa:codebase-map explain|current|proposed|compare <scope>
+/workflow-axa:track setup|check|brief|recap
 ```
 
 Plugin syntax is shown; standalone names depend on the host. The main sequence is **rules readiness → find/reuse task → clarify (inspect current code, grilling, agreement) → specify (tickets, test seams, the offer and the one question: implementation approval) → execute (tickets, reviews, integration) → deliver (evidence reconciliation and final report)**. Each phase skill refuses to start without its prerequisites and names the phase that must run first. Kit setup or rule setup does not approve application changes. Backend work does not require a kit.
+
+## Optional time and task tracking
+
+Off until you connect it. With nothing connected the tracker hook (`hooks/tracker.py`) does nothing and costs one short process per event.
+
+- **Clockify** records your own working time: one entry per stretch of work on a task, split when you were idle for more than 20 minutes, never two overlapping entries for one person. Projects come from a folder-name map you set once; a folder with no match uses your default project.
+- **Salt** keeps one card per workflow task on your Tasks board and moves its status with the task (In Progress while it is active, Done when delivered; a paused or cancelled task leaves its card as it is). The card gets the task's `Acceptance:` line once. The model never edits Salt on its own.
+- **Modes.** `ask` writes only when the task's approved offer names `track clockify` or `track salt`, or, for a session with no task, when you answer the folder question. `auto` writes without asking. `follow` keeps one Clockify timer that switches to the task of your latest prompt; `single` keeps one timer named after every active task.
+- **Secrets** live only in environment variables you set yourself: `CLOCKIFY_API_KEY`, `WORKFLOW_AXA_SALT_URL` (must be `https://`) and `WORKFLOW_AXA_SALT_TOKEN`. No file this package writes holds them and no command prints them.
+- **Settings** are the `tracking` part of `~/.workflow-axa/settings.json`, changed only by `settings.py tracking …`, which the approval hook reserves for you to run in your own terminal.
+- **Session reminder and recap.** A new session names your active tasks, the time worked on each and a running Clockify timer. `/workflow-axa:track` sets everything up with read-only checks, and can write a morning brief (yesterday's hours) or an end-of-day recap.
+
+Setup, the checks it runs and the limits are in [skills/track/SETUP.md](skills/track/SETUP.md) and [skills/track/RECAP.md](skills/track/RECAP.md). A failed call to Clockify or Salt is logged in `~/.workflow-axa/hook.log`, retried after two minutes and never blocks your work. Tested only against fakes so far; no real Clockify or Salt call has been made by this package's tests.
 
 ## Checking hooks and recovering interrupted work
 
@@ -158,6 +172,8 @@ python -X utf8 -I tools/build_release.py
 [Upgrade guide](UPGRADE.md) · [Validation](VALIDATION.md) · [Central report contract](skills/codebase-map/TASK-REPORT.md) · [Strict reuse scenarios](tests/behavioral/STRICT-KIT.md) · [UI report contract](skills/codebase-map/UI-FLOW.md).
 
 ## Compatibility and limits
+
+Tracking is optional and additive: with no `tracking` settings the package behaves as before. Its Clockify and Salt calls are unproven against the real services until the owner runs the live checks listed in the task record.
 
 Non-UI report behavior is unchanged; `task_report` is optional and additive. Historical HTML and task files remain intact. Old UI draft/illustration inputs remain readable, but old permissive modes cannot generate a newly approval-ready application report; add real kit selections/capture provenance instead. JSON is optional as the authoritative kit format: existing Markdown catalogs can be projected inside the report input without another maintained file.
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The machine's workflow-axa settings: `~/.workflow-axa/settings.json` (REDESIGN.md §3.6, contract C-CSS-1).
 
-This is the only code that reads the file. It holds two settings:
+This is the only code that reads the file. It holds three settings:
 - the CSS switch, `{"css": "on"}` or `{"css": "off"}`: a missing or unreadable file, invalid JSON, a non-object or any
   other value means **off**; a project can only be stricter: a line `css: never` in its DESIGN.md (root or docs/) turns
   it off there; `on` lets an approved change include styling; DESIGN.md defines what counts as styling;
@@ -9,16 +9,24 @@ This is the only code that reads the file. It holds two settings:
   whole number from 1 (the old names standard and deep mean normal and thorough); missing means normal, an invalid
   saved value means normal with a notice. A depth named in
   the /spar command overrides it without saving.
+- the tracker's settings, `{"tracking": {...}}`: a service with no entry is not connected and nothing contacts it; an
+  entry whose mode can't be read means ask. `read()` still returns only the CSS value; `tracking()` reads this part.
 
 usage:
   settings.py show [--root PROJECT]        print the machine setting and, with --root, the effective one
   settings.py css on|off                  change the machine setting (the owner runs this, or approves it)
   settings.py init                        create the file with css off, only when it does not exist yet
   settings.py spar depth <depth>          change the default /spar depth (the owner runs this, or asks for it)
+  settings.py tracking clockify|salt ask|auto|off   connect a service and choose its mode (off disconnects it)
+  settings.py tracking parallel follow|single       how parallel workflow runs are timed in Clockify
+  settings.py tracking map <keyword> <project>      a working-folder keyword and its Clockify project
+  settings.py tracking default <project>            the Clockify project for any other folder
+  settings.py tracking board <page id>              the Salt Tasks board
 
 `--file PATH` (or WORKFLOW_AXA_SETTINGS) points at another settings file, for tests. Changing the setting is a
 protected operation: in a workflow session the hook allows an agent to run `css on|off` only after the owner's Yes to
-that exact question.
+that exact question. The `tracking` commands are owner-only: the hook refuses them in a workflow session, so the owner
+types them in a terminal.
 """
 from __future__ import annotations
 
@@ -38,6 +46,10 @@ DEPTH_HELP = "quick, normal, thorough or a whole number from 1 to 999999"
 WHOLE = re.compile(r"[1-9][0-9]{0,5}")
 NEVER = re.compile(r"^\s*(?:[-*]\s*)?css\s*:\s*never\b", re.I | re.M)
 FENCE = re.compile(r"^\s*(`{3,}|~{3,})")
+TRACK_SERVICES = ("clockify", "salt")
+TRACK_MODES = ("ask", "auto")
+TRACK_PARALLEL = ("follow", "single")
+TRACK_ID = re.compile(r"[A-Za-z0-9._:-]{1,128}")
 
 
 def settings_path(explicit: str | os.PathLike | None = None) -> Path:
@@ -58,6 +70,54 @@ def read(path: Path | None = None) -> dict:
         return dict(DEFAULT)
     css = data.get("css")
     return {"css": css if css in VALUES else "off"}
+
+
+def tracking_text(value, limit: int = 100) -> str | None:
+    """A name for the tracker (a keyword, a Clockify project): one line of printable text, trimmed, 1 to `limit`
+    characters. Anything else is None."""
+    if not isinstance(value, str):
+        return None
+    text = value.strip()
+    return text if 0 < len(text) <= limit and text.isprintable() else None
+
+
+def tracking_board(value) -> str | None:
+    """A Salt page id: letters, digits and . _ : - only, at most 128 characters."""
+    text = value.strip() if isinstance(value, str) else ""
+    return text if TRACK_ID.fullmatch(text) else None
+
+
+def tracking_part(path: Path | None = None) -> dict:
+    """The raw `tracking` object of the file, or {} when it is missing, unreadable or not an object."""
+    try:
+        data = json.loads((path or settings_path()).read_text(encoding="utf-8"))
+    except (OSError, ValueError, UnicodeError):
+        return {}
+    part = data.get("tracking") if isinstance(data, dict) else None
+    return part if isinstance(part, dict) else {}
+
+
+def tracking(path: Path | None = None) -> dict:
+    """The tracker's settings (R1, R2, A9) with every unusable value replaced by its safe default; never raises.
+    A service with no entry is "off" (not connected, never contacted). An entry that is an object whose mode can't be
+    read means "ask". An entry that is not an object is damaged and counts as "off". `parallel` is "follow" unless
+    "single". `map` is the folder keyword to Clockify project map, `default` the project for any other folder and
+    `board` the Salt Tasks board page id (None when missing or unusable)."""
+    part = tracking_part(path)
+    out: dict = {}
+    for service in TRACK_SERVICES:
+        entry = part.get(service)
+        if not isinstance(entry, dict):
+            out[service] = "off"
+        else:
+            out[service] = entry["mode"] if entry.get("mode") in TRACK_MODES else "ask"
+    out["parallel"] = "single" if part.get("parallel") == "single" else "follow"
+    raw_map = part.get("map")
+    names = ((tracking_text(k), tracking_text(v)) for k, v in (raw_map.items() if isinstance(raw_map, dict) else ()))
+    out["map"] = {k: v for k, v in names if k and v}
+    out["default"] = tracking_text(part.get("default"))
+    out["board"] = tracking_board(part.get("board"))
+    return out
 
 
 def depth_value(value) -> str | None:
@@ -143,6 +203,47 @@ def write(path: Path, data: dict) -> None:
             os.unlink(name)
 
 
+def set_tracking(path: Path, args: argparse.Namespace) -> int:
+    """Save one `tracking` setting; refuse unusable text with nothing changed. Keys this version doesn't know stay."""
+    part = dict(tracking_part(path))
+    item = args.item
+    if item in TRACK_SERVICES:
+        if args.value == "off":
+            part.pop(item, None)
+        else:
+            current = part.get(item)
+            part[item] = {**(current if isinstance(current, dict) else {}), "mode": args.value}
+        shown = f"{item} is now {args.value}"
+    elif item == "parallel":
+        part["parallel"] = args.value
+        shown = f"parallel runs now use {args.value}"
+    elif item == "map":
+        keyword, project = tracking_text(args.keyword), tracking_text(args.project)
+        if keyword is None or project is None:
+            print("REFUSED: a keyword and a project are each one line of 1 to 100 characters", file=sys.stderr)
+            return 2
+        raw = part.get("map")
+        part["map"] = {**(raw if isinstance(raw, dict) else {}), keyword: project}
+        shown = f"folders with '{keyword}' now go to Clockify project '{project}'"
+    elif item == "default":
+        project = tracking_text(args.project)
+        if project is None:
+            print("REFUSED: a project is one line of 1 to 100 characters", file=sys.stderr)
+            return 2
+        part["default"] = project
+        shown = f"other folders now go to Clockify project '{project}'"
+    else:
+        board = tracking_board(args.page_id)
+        if board is None:
+            print("REFUSED: a Salt page id is 1 to 128 letters, digits or . _ : -", file=sys.stderr)
+            return 2
+        part["board"] = board
+        shown = f"the Salt Tasks board is now {board}"
+    write(path, {"tracking": part})
+    print(f"tracking: {shown} on this machine ({path})")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--file", help="settings file (default ~/.workflow-axa/settings.json or WORKFLOW_AXA_SETTINGS)")
@@ -155,11 +256,23 @@ def main(argv: list[str] | None = None) -> int:
     spar = sub.add_parser("spar")
     spar.add_argument("setting", choices=("depth",))
     spar.add_argument("value")
+    track = sub.add_parser("tracking").add_subparsers(dest="item", required=True)
+    for service in TRACK_SERVICES:
+        track.add_parser(service).add_argument("value", choices=(*TRACK_MODES, "off"))
+    track.add_parser("parallel").add_argument("value", choices=TRACK_PARALLEL)
+    mapping = track.add_parser("map")
+    mapping.add_argument("keyword")
+    mapping.add_argument("project")
+    track.add_parser("default").add_argument("project")
+    track.add_parser("board").add_argument("page_id")
     args = parser.parse_args(argv)
     path = settings_path(args.file)
+    if args.command == "tracking":
+        return set_tracking(path, args)
     if args.command == "show":
         depth, notice = spar_depth(path)
-        out = {"file": str(path), "exists": path.is_file(), **read(path), "spar_default_depth": depth}
+        out = {"file": str(path), "exists": path.is_file(), **read(path), "spar_default_depth": depth,
+               "tracking": tracking(path)}
         if notice:
             out["spar_notice"] = notice
         if args.root:

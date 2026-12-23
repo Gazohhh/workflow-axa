@@ -19,11 +19,14 @@ EXPECTED_SKILLS = (
     "interrogate", "no-comments", "wait-what",  # T23
     "spar",
     "verify-app", "reproduce-bug", "reframe", "sharpen", "formal-verify", "blast-radius", "retro",
+    "track",
 )
 # (event, hook script) pairs hooks/hooks.json registers.
 EXPECTED_HOOKS = {
     ("SessionStart", "duplicate_skills.py"), ("PreToolUse", "approval.py"), ("PostToolUse", "phase_gate.py"),
     ("UserPromptSubmit", "phase_gate.py"),  # T20: plain_reply, phase_reads, truncated_read removed
+    ("UserPromptSubmit", "tracker.py"), ("Stop", "tracker.py"), ("SessionEnd", "tracker.py"),  # the optional tracker
+    ("SessionStart", "tracker.py"),
 }
 # Each formerly copied skill keeps its LICENSE: the licence requires the notice to travel with the text (AGENTS.md).
 # T22: implement-spec is archived (not shipped); simple-english's licence ships as

@@ -12,6 +12,7 @@ In Claude Code use `/workflow-axa:<name>`. In Codex select `$<name>`. For detail
 | `workflow` | Automatic | Route an ordinary request | Investigate slow checkout. | Inspection is read-only. Changes need an offer. | Review the findings or proposal. |
 | `resume` | Automatic | Recover a prior task | Show the checkout task's status. | Status reads records. Continuing rechecks authority. | Continue or request a handoff. |
 | `rule-maker` | Automatic | Check project guidance | Audit our rules. | Audit, check and diagnose report findings. Setup and update require approval to write. | Decide whether to adopt a proposal. |
+| `track` | Explicit | Connect optional Clockify and Salt tracking | Set up time tracking for my projects. | Interviews you, checks the services read-only and prints the owner-only commands. No write to Clockify or Salt. | Run the printed settings commands yourself. |
 | `codebase-map` | Automatic | Explain a process visually | Map checkout and cancellation. | Produces an evidence-linked diagram or report. | Check the flow against the source. |
 
 ## Improve a brief

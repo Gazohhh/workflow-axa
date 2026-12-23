@@ -43,6 +43,7 @@
     "./skills/retro",
     "./skills/reframe",
     "./skills/sharpen",
-    "./skills/formal-verify"
+    "./skills/formal-verify",
+    "./skills/track"
   ]
 }

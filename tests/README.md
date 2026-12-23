@@ -310,6 +310,23 @@ Live cases and their results:
 - `test_eval_harness.py` with `tests/fixtures/eval-traces/`: `grade_trace.py` on synthetic traces, and `tools/run_evals.py` against a fake `claude` only. `run_evals.py` is a dry run by default and needs `--total-budget-usd` for `--live`.
 - `behavioral/cases.json` uses schema 2 (`trace_checks`, `rubric`; [SCHEMA.md](behavioral/SCHEMA.md)); B33 to B45 are new and NOT_RUN.
 
+## Optional tracking tests (task 2026-12-21-auto-time-and-task-logging)
+
+All of these use fakes: a local HTTP server stands in for Clockify and for Salt's MCP endpoint, and the engine tests use in-memory fakes. No real Clockify or Salt call is made, so what the real services answer is UNTESTED. Each hook change is also run the way the host starts it: `python -X utf8 -I hooks/tracker.py`, JSON on stdin, `WORKFLOW_AXA_HOME` in a temporary folder.
+
+- `test_tracking_settings.py`: the `tracking` part of the settings, the `settings.py tracking …` commands, and their refusal for agents.
+- `test_tracker_clockify.py`: the Clockify client and the timer engine (entries, idle splits, no overlap, backoff, secrets kept out of state and logs).
+- `test_tracker_process.py`: the hook as the host starts it, per event, with the fake server.
+- `test_tracker_ask.py`: ask mode, the offer naming `track clockify` or `track salt`, and the folder question.
+- `test_tracker_modes.py`: `follow` and `single`, parallel sessions and folder sessions.
+- `test_tracker_salt.py`: the Salt client and the card steps (find before create, status, `Done when:`, failures).
+- `test_tracker_check.py`: `--check`, `--projects` and `--find-board`, all read-only.
+- `test_tracker_match.py`: folder-to-project and card-title matching.
+- `test_tracker_reminder.py`: the session-start reminder.
+- `test_tracker_report.py`: `--report yesterday|today` and its hour arithmetic.
+
+Package contract changes for the new skill are in `test_package_contract.py`, `test_duplicate_skills_hook.py` and `test_ui_design.py` (counts and registration).
+
 `pyproject.toml` configures ruff, mypy and mutmut. mutmut edits files in place: run it only in a throwaway checkout.
 
 ## Routing comparisons

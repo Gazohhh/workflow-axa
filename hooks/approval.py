@@ -183,6 +183,8 @@ OWNER_RUNS = (
      "merges the policy block into the user's global CLAUDE.md and AGENTS.md and writes ~/.workflow-axa/ARTIFACTS.md"),
     (re.compile(r"verification_summary\.py\b[^\n;&|]*?\s--write\b"), "`verification_summary.py --write`",
      "runs the suite and rewrites VALIDATION.md"),
+    (re.compile(r"""settings\.py["']?\s+(?:[^\n;&|]*?\s)?["']?tracking["']?\s+["']?(?:clockify|salt|parallel|map|default|board)\b""", re.I),
+     "`settings.py tracking`", "changes which services the tracker writes your time and tasks to, so you type it yourself"),
 )
 class _Legacy:
     """Delegate this call to the legacy checker."""
@@ -1293,7 +1295,8 @@ def protected_places() -> list[tuple[str, str, bool]]:
     """R3: (place, what it is, whether only the place itself is protected) for the hooks' own state."""
     return [(str(store.CACHE_DIR), "the hooks' cache folder", False),
             (str(store.key_path()), "the hooks' signing key", True),
-            (str(store.log_path()), "the hooks' log", True), (str(store.log_path()) + ".1", "the hooks' log", True)]
+            (str(store.log_path()), "the hooks' log", True), (str(store.log_path()) + ".1", "the hooks' log", True),
+            (str(store.axa_home() / "tracker"), "the tracker's state folder", False)]
 
 
 def protected_problem(targets: list[tuple[str, str, str]]) -> str | None:

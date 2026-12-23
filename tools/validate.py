@@ -574,6 +574,9 @@ def archive_errors(root: Path) -> list[str]:
 CROSS_LOADS = {
     ("hooks/approval.py", "_load"): "the offer hook runs the workflow's own offers.py, settings.py and "
                                     "legacy_inventory.py, so hook and record scripts read one offer format",
+    ("hooks/tracker_lib/config.py", "settings_module"): "the tracker reads the machine's tracking settings through "
+                                                        "settings.py, the one reader of that file, so hook and "
+                                                        "owner commands never disagree on a value",
     ("hooks/lib/checks.py", "reply_module"): "the hooks' library loads read_evidence.py from hooks/, the folder above "
                                              "it, once per process (the read-evidence library of the read checks)",
     ("hooks/lib/checks.py", "required_reads_module"): "rule-maker's required_reads.py is the one parser of the "
@@ -664,7 +667,7 @@ def import_boundary_errors(root: Path, allowed: dict | None = None) -> list[str]
     allowed = CROSS_LOADS if allowed is None else allowed
     errors: list[str] = []
     stdlib = _stdlib()
-    siblings = {p.stem for p in (root / "hooks").glob("*.py")} | {"lib"}
+    siblings = {p.stem for p in (root / "hooks").glob("*.py")} | {"lib", "tracker_lib"}
     seen: set[tuple[str, str]] = set()
     for path in _python_files(root):
         relative = path.relative_to(root).as_posix()

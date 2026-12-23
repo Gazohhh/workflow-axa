@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased — Optional Clockify and Salt tracking
+
+- New optional tracker hook (`hooks/tracker.py`, helpers in `hooks/tracker_lib/`). It records your working time in Clockify and keeps one Salt card per workflow task in step with the task. Nothing is connected by default; with no `tracking` settings it does nothing.
+- New user-only skill `/workflow-axa:track`: an interview that connects the services with read-only checks (`--check`, `--projects`, `--find-board`), plus a morning brief and an end-of-day recap from Clockify (`--report yesterday|today`). It prints the owner-only `settings.py tracking …` commands and never runs them.
+- Modes: `ask` (the task's approved offer names `track clockify` or `track salt`, or you answer the folder question for a session with no task) or `auto`; Clockify `follow` (one timer that switches to your latest prompt's task) or `single` (one timer named after every active task). Entries never overlap; idle gaps over 20 minutes split a task's time.
+- A new session starts with a short reminder of your active tasks, time worked and any running Clockify timer.
+- The Stop hook is now registered for the tracker: in `ask` mode with no task it asks the folder question once. The approval hook reserves `settings.py tracking …` and the tracker's state folder for you.
+- Keys stay in environment variables (`CLOCKIFY_API_KEY`, `WORKFLOW_AXA_SALT_URL`, `WORKFLOW_AXA_SALT_TOKEN`); no file written by the package holds them.
+- Tested against fakes only. No real Clockify or Salt call has been made; the Salt tool shapes are unproven until the owner runs the live checks.
+
 ## 2.23.0 — Workflow routing and skill discovery (2026-12-22)
 
 - Nested specialist calls preserve read-only review restrictions. An explicit Workflow or phase transition still requires normal implementation approval.
