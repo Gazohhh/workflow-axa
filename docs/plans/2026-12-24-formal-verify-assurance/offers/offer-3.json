@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "presentation_format": 5,
+  "id": 3,
+  "task": "2026-12-24-formal-verify-assurance",
+  "created": "2026-12-24T14:14:02+00:00",
+  "canonical": {
+    "behaviour": "Finish the release of workflow-axa 2.24.0. The tests passed: 2105 ran, 0 failed. Commit that test record, tag v2.24.0 and push main and the tag to GitHub. Build the installable ZIP, then update both Claude profiles (AXA and Redwinx) and the Codex skills on this computer.",
+    "paths": [
+      ".artifacts/release/",
+      "VALIDATION.md",
+      "docs/plans/2026-12-24-formal-verify-assurance/"
+    ],
+    "operations": [
+      "git commit",
+      "git push",
+      "git tag"
+    ],
+    "delegable_paths": [],
+    "delegable_operations": [],
+    "exclusions": [
+      "No change to the global CLAUDE.md or AGENTS.md rules.",
+      "No further change to skills, hooks or tests."
+    ],
+    "conditions": [],
+    "checks": [
+      "The ZIP equals the release commit.",
+      "The installed copies equal the release."
+    ],
+    "parent": null,
+    "parent_provenance": null
+  },
+  "hash": "b9821696ebf081f2",
+  "display": "",
+  "state": "approved",
+  "presentation_decision": null,
+  "decision": {
+    "session": "462425d0-bc05-419d-96e7-5bfd7ff51c7d",
+    "turn": "5b370293-2419-45cd-8a35-f2406fe68fb4",
+    "presentation": "445bdea2-5652-46f5-888f-a46403528b42",
+    "recorded": "2026-12-24T14:14:37+00:00"
+  },
+  "supersedes": null,
+  "superseded_by": null
+}

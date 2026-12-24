@@ -1,15 +1,15 @@
 # Make formal-verify's checks as strong as they claim
 
 ## Current checkpoint
-- Updated / phase: 2026-12-24; T2 release 2.24.0 in progress
+- Updated / phase: 2026-12-24; released as 2.24.0, waiting for owner acceptance
 - Playbook: docs-tests; modifiers none — agent instructions change; scope: the task; classification question: not asked
 - Agreement (gate one): agreed in the owner's brief of 2026-12-24 (goal, decisions, limits and experiments 1 to 6)
-- Offer: #2
-- Implementation: T1 done, uncommitted
+- Offer: #3
+- Implementation: T1 done; T2 commits, tag and push, then the installs
 - Verification / owner acceptance: V1 to V3 passed; acceptance pending
 - Blockers: none
 - Changed files: skills/formal-verify/SKILL.md, CREATE.md, MAINTAIN.md
-- Next safe action: full tests, release commit, the owner's validation run, second commit, tag, push, refresh installs
+- Next safe action: check the installed copies, then remove the output folder when the owner accepts and nobody needs its files
 
 ## Working context
 - Owner: Cem; repository workflow-axa, branch main at 6d141dc, main checkout

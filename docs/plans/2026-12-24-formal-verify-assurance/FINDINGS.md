@@ -41,3 +41,5 @@ The test subject was one existing generated check, for how a mobile app stores a
 
 - V3: the three skill files equal the reviewed text; quick_check passed: validator and 267 related tests, not the full suite
 - The fix for the lost data, tried on a copy, finished and holds with one failure on all six phone types, for interruptions and for read errors
+
+- V4: official release run by the owner on commit a109102: 2105 ran, 2090 passed, 15 skipped, 0 failed; validator passed. Browser, visual and host checks were not run

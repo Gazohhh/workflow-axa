@@ -10,3 +10,5 @@
 - 2026-12-24, owner: offer #2 approved from the summary (release 2.24.0)
 
 - 2026-12-24, owner: "you run the command when done and commit push and do your self", for the VALIDATION.md run, both commits, the tag and the push. Both Claude profiles and Codex are to be updated afterwards
+
+- 2026-12-24, owner: offer #3 approved (second commit, tag, push, ZIP, refresh both Claude profiles and Codex). It replaces offer #2, which the hook could no longer verify
