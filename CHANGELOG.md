@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.24.0 — Honest labels for formal checks (2026-12-24)
+
+- `/formal-verify` gives every property one of four labels: Proved, Model checked, Exhaustive within bounds, or Property tested. Only the first two may be called formal, also in names.
+- Under each label it states what was checked, what was covered and what the result trusts, including imitated parts and shortcuts. An unfinished run earns no label but reports every violation it found.
+- Create mode builds the strongest available check when no suitable tool is installed and offers the missing tool as a separate decision. Maintain mode asks before adding a shortcut or an untested imitation.
+
 ## 2.23.0 — Workflow routing and skill discovery (2026-12-22)
 
 - Nested specialist calls preserve read-only review restrictions. An explicit Workflow or phase transition still requires normal implementation approval.

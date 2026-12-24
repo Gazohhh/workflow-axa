@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "presentation_format": 6,
+  "id": 2,
+  "task": "2026-12-24-formal-verify-assurance",
+  "created": "2026-12-24T13:33:17+00:00",
+  "canonical": {
+    "behaviour": "Make /formal-verify say plainly how strong each check is, so a bounded check is never mistaken for a mathematical proof. About 280 extra words in total, no new files. Added: Release the formal-verify change as workflow-axa 2.24.0: update every version label, describe the new labels in CHANGELOG and UPGRADE, run the full tests and build the installable ZIP. Commit the skill change, release files and this work's plan and spar records, then the test results in a second commit. Tag v2.24.0 and push to main. Then refresh the installed copies for Claude Code and Codex on this computer; restart them to load it.",
+    "paths": [
+      ".artifacts/release/",
+      ".claude-plugin/plugin.json",
+      "CHANGELOG.md",
+      "README.md",
+      "UPGRADE.md",
+      "VALIDATION.md",
+      "docs/plans/2026-12-24-formal-verify-assurance/",
+      "docs/spar/2026-12-24-formal-verify/",
+      "skills/codebase-map/scripts/render_report.py",
+      "skills/formal-verify/CREATE.md",
+      "skills/formal-verify/MAINTAIN.md",
+      "skills/formal-verify/SKILL.md",
+      "skills/rule-maker/rules/version.json",
+      "tests/behavioral/engineering-rules.json",
+      "tests/behavioral/rules-audit-kit.json",
+      "tests/behavioral/rules-readiness.json",
+      "tests/behavioral/ui-design.json"
+    ],
+    "operations": [
+      "git commit",
+      "git push",
+      "git tag"
+    ],
+    "delegable_paths": [],
+    "delegable_operations": [],
+    "exclusions": [
+      "No change to the command name, its description or who can start it.",
+      "No commit, push, release or installation."
+    ],
+    "conditions": [
+      "Use the text that GPT 6.3 Astra and Opus 5.6 reviewed, with their corrections.",
+      "You run one command yourself, because the package lets only the owner write the official test record. I give you that command after the first commit. Nothing is pushed before it passes."
+    ],
+    "checks": [
+      "Compare the three files with the reviewed text.",
+      "The full test suite and the validator (about 4 minutes).",
+      "Unpack the ZIP and compare it with the release commit. Compare the installed copies with the ZIP.",
+      "python -X utf8 -I tools/quick_check.py (validator and the related tests)."
+    ],
+    "parent": null,
+    "parent_provenance": null,
+    "requirements": {
+      "R1": "SKILL.md: every property gets one of four labels: Proved, Model checked, Exhaustive within bounds, or Property tested. Only the first two may be called formal, also in names.",
+      "R2": "SKILL.md: every label says what was checked, covered and trusted, shortcuts and imitated parts included. An unfinished run earns no label but reports every violation it found.",
+      "R3": "CREATE.md: without a suitable tool, build the strongest check on the real code under its own label and offer the missing tool separately. Try it on real past bugs and on bugs from someone who has not seen it. Compare imitations and shortcuts with the real thing where possible.",
+      "R4": "MAINTAIN.md: a new shortcut or untested imitation needs your agreement, as a lower bound already does. The report gives each property's label."
+    }
+  },
+  "hash": "66239f824c9a9435",
+  "display": "",
+  "state": "approved",
+  "presentation_decision": null,
+  "decision": {
+    "session": "462425d0-bc05-419d-96e7-5bfd7ff51c7d",
+    "turn": "18b61352-462a-4e17-9800-497bd998845f",
+    "presentation": "8d6a5165-26c5-476c-922e-abd7d2c6e690",
+    "recorded": "2026-12-24T13:50:04+00:00"
+  },
+  "supersedes": 1,
+  "superseded_by": null
+}

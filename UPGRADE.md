@@ -1,4 +1,10 @@
-# Upgrade to workflow-axa 2.23.0
+# Upgrade to workflow-axa 2.24.0
+
+## Upgrade to 2.24.0
+
+Replace the complete Claude plugin or all 27 Codex skill folders together, then start a fresh session. No task or settings migration is required.
+
+Checks that an earlier version generated keep working. Run `/formal-verify maintain` on them to add the new labels and correct names that call a bounded check formal.
 
 ## Upgrade to 2.23.0
 

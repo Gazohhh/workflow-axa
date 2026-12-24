@@ -29,7 +29,7 @@ Edit only the verification: models, harnesses, property files, and the verify sk
    - **The promise changed on purpose.** The change alters what the code promises, and evidence in the change says that this is intended: the doc comment, the tests, the changelog, or the commit message. The property must change, and you must cite that evidence.
    - **The promise may be broken.** The code changed, and no evidence says that the promise changed. Treat a failure that follows as a bug candidate.
 
-4. **Update from the code, not from the result.** Change the model or harness so that each changed part again points to code that a reviewer can open, and keep one indivisible step in the code as one step in the verification. Write the update from the code before you rerun, and do not shape it by what makes the check pass. Change a property only for a promise that changed on purpose. Write down the old wording, the new wording, and the evidence. Keep the bounds unless the change makes them wrong. A reduced bound changes coverage. Obtain agreement first and disclose what is lost.
+4. **Update from the code, not from the result.** Change the model or harness so that each changed part again points to code that a reviewer can open, and keep one indivisible step in the code as one step in the verification. Write the update from the code before you rerun, and do not shape it by what makes the check pass. Change a property only for a promise that changed on purpose. Write down the old wording, the new wording, and the evidence. Keep the bounds unless the change makes them wrong. A reduced bound, a new untested stand-in or a new shortcut changes what the label covers. Obtain agreement first and disclose what is lost.
 
 5. **Rerun and judge each result.**
    - **Pass:** the check can now pass on a description that has lost the ability to fail. Break the new code the way the property guards against, such as removing a new check or reordering a new step, and confirm that the check catches it. Then drop the break.
@@ -45,6 +45,7 @@ Tell the user, for each check:
 - what changed in the verification and why, with a short reason for each change: the code changed shape, or the promise changed on purpose (with the evidence);
 - the rerun result, and the break that you used to show the updated check can still fail;
 - each bug, in plain words: the counterexample as steps in the code's words, the harm, and any proven introducing commit;
+- the label of each property, with what it checked, covered and trusts;
 - what the verification still does not cover, including new code that it should cover and does not.
 
 Say outright which failures were drift in the verification and which were bugs in the code. For a check that passed before you updated it and fails after, say that the old pass was on a stale description.

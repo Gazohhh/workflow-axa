@@ -1,4 +1,4 @@
-# Workflow AXA — 2.23.0
+# Workflow AXA — 2.24.0
 
 Use Workflow AXA to investigate a problem, agree on a change and check the result. Start with one request. Workflow brings in specialists when their methods help.
 

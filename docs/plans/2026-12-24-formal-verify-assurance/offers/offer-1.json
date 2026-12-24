@@ -1,0 +1,49 @@
+{
+  "schema": 1,
+  "presentation_format": 5,
+  "id": 1,
+  "task": "2026-12-24-formal-verify-assurance",
+  "created": "2026-12-24T13:08:06+00:00",
+  "canonical": {
+    "behaviour": "Make /formal-verify say plainly how strong each check is, so a bounded check is never mistaken for a mathematical proof. About 280 extra words in total, no new files.",
+    "paths": [
+      "skills/formal-verify/CREATE.md",
+      "skills/formal-verify/MAINTAIN.md",
+      "skills/formal-verify/SKILL.md"
+    ],
+    "operations": [],
+    "delegable_paths": [],
+    "delegable_operations": [],
+    "exclusions": [
+      "No change to the command name, its description or who can start it.",
+      "No commit, push, release or installation."
+    ],
+    "conditions": [
+      "Use the text that GPT 6.3 Astra and Opus 5.6 reviewed, with their corrections."
+    ],
+    "checks": [
+      "Compare the three files with the reviewed text.",
+      "python -X utf8 -I tools/quick_check.py (validator and the related tests)."
+    ],
+    "parent": null,
+    "parent_provenance": null,
+    "requirements": {
+      "R1": "SKILL.md: every property gets one of four labels: Proved, Model checked, Exhaustive within bounds, or Property tested. Only the first two may be called formal, also in names.",
+      "R2": "SKILL.md: every label says what was checked, covered and trusted, shortcuts and imitated parts included. An unfinished run earns no label but reports every violation it found.",
+      "R3": "CREATE.md: without a suitable tool, build the strongest check on the real code under its own label and offer the missing tool separately. Try it on real past bugs and on bugs from someone who has not seen it. Compare imitations and shortcuts with the real thing where possible.",
+      "R4": "MAINTAIN.md: a new shortcut or untested imitation needs your agreement, as a lower bound already does. The report gives each property's label."
+    }
+  },
+  "hash": "2eb8415f42f27a87",
+  "display": "",
+  "state": "superseded",
+  "presentation_decision": null,
+  "decision": {
+    "session": "462425d0-bc05-419d-96e7-5bfd7ff51c7d",
+    "turn": "d62f96ba-9ce0-4ec0-85d3-56b7ec2983e7",
+    "presentation": "ca9b8992-fe34-401a-9cbf-43bfc6625530",
+    "recorded": "2026-12-24T13:31:25+00:00"
+  },
+  "supersedes": null,
+  "superseded_by": 2
+}
